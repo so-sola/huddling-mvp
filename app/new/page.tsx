@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { signOut } from "./actions";
@@ -28,6 +29,10 @@ async function SignedInContent() {
   return (
     <>
       <MeetingForm />
+      {/* 연 모임 다시 찾기 (S3) */}
+      <Link href="/my" className="text-sm underline" data-testid="my-meetings-link">
+        내가 연 모임 보기
+      </Link>
       <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm">
         <p>
           로그인: <b data-testid="user-email">{user.email}</b>

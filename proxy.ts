@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // 로그인한 사람만 들어갈 수 있는 주소예요.
-const PROTECTED_PATHS = ["/new"];
+const PROTECTED_PATHS = ["/new", "/my"];
 
 // 페이지를 열 때마다 먼저 실행돼요.
 // 1) Supabase 로그인 상태(쿠키)를 새로 고치고
