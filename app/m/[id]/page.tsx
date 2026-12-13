@@ -8,6 +8,7 @@ import { CandidateForm } from "./candidate-form";
 import { LinkifiedText } from "./linkified-text";
 import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
+import { CandidateOwnerActions } from "./candidate-owner-actions";
 import { MethodForm } from "./method-form";
 import { RandomDrawButton } from "./random-draw-button";
 import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
@@ -283,6 +284,15 @@ async function MeetingContent({
                   올린 사람: {participantName.get(candidate.participant_id) ?? "알 수 없음"}
                   {candidate.participant_id === me.id && " (나)"}
                 </p>
+                {/* 고치기·지우기는 내 후보에만, 후보 받기 단계에서만 (S6) */}
+                {isCollecting && candidate.participant_id === me.id && (
+                  <CandidateOwnerActions
+                    meetingId={meeting.id}
+                    candidateId={candidate.id}
+                    placeText={candidate.place_text}
+                    note={candidate.note ?? ""}
+                  />
+                )}
                 {isVoteMethod && (isChoosing || isDone) && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
                     <span data-testid="vote-count">

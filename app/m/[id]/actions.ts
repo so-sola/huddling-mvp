@@ -98,6 +98,20 @@ export async function joinMeeting(
 
 export type AddCandidateState = { error?: string; placeText?: string; note?: string };
 
+// 후보 입력 확인 (올리기와 고치기가 같은 규칙을 써요)
+function checkCandidateInput(placeText: string, note: string) {
+  if (!placeText) {
+    return "지도 링크나 가게 이름을 적어 주세요.";
+  }
+  if (placeText.length > PLACE_TEXT_MAX_LENGTH) {
+    return `지도 링크나 가게 이름은 ${PLACE_TEXT_MAX_LENGTH}자까지 적을 수 있어요.`;
+  }
+  if (note.length > NOTE_MAX_LENGTH) {
+    return `조건·한마디는 ${NOTE_MAX_LENGTH}자까지 적을 수 있어요.`;
+  }
+  return null;
+}
+
 // 참가자가 후보를 올려요. 모임을 연 사람의 승인은 필요 없어요 (PRD 지킬 것 2).
 export async function addCandidate(
   meetingId: string,
@@ -108,20 +122,9 @@ export async function addCandidate(
   const note = String(formData.get("note") ?? "").trim();
   const keep = { placeText, note };
 
-  if (!placeText) {
-    return { error: "지도 링크나 가게 이름을 적어 주세요.", ...keep };
-  }
-  if (placeText.length > PLACE_TEXT_MAX_LENGTH) {
-    return {
-      error: `지도 링크나 가게 이름은 ${PLACE_TEXT_MAX_LENGTH}자까지 적을 수 있어요.`,
-      ...keep,
-    };
-  }
-  if (note.length > NOTE_MAX_LENGTH) {
-    return {
-      error: `조건·한마디는 ${NOTE_MAX_LENGTH}자까지 적을 수 있어요.`,
-      ...keep,
-    };
+  const invalid = checkCandidateInput(placeText, note);
+  if (invalid) {
+    return { error: invalid, ...keep };
   }
 
   const db = createAdminClient();
@@ -481,5 +484,112 @@ export async function drawRandom(meetingId: string): Promise<DrawRandomState> {
   if (outcome === "error") {
     return { error: "뽑지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }
+  return {};
+}
+
+export type EditCandidateState = {
+  error?: string;
+  saved?: boolean;
+  placeText?: string;
+  note?: string;
+};
+
+// 고치기·지우기 공통 확인: 참가자이고, 아직 후보 받기 단계여야 해요.
+// 본인 후보인지는 수정·삭제 조건(participant_id)으로 확인해요.
+async function checkCandidateChange(meetingId: string) {
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  const me = await getCurrentParticipant(meeting);
+  if (!me) {
+    return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
+  }
+
+  if (meeting.status !== "collecting") {
+    refresh();
+    return { error: "후보 받기가 끝나서 고치거나 지울 수 없어요." };
+  }
+
+  return { db, me };
+}
+
+// 올린 사람이 자기 후보를 고쳐요 (S6, D14).
+export async function updateCandidate(
+  meetingId: string,
+  candidateId: string,
+  _prevState: EditCandidateState,
+  formData: FormData,
+): Promise<EditCandidateState> {
+  const placeText = String(formData.get("placeText") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+  const keep = { placeText, note };
+
+  const invalid = checkCandidateInput(placeText, note);
+  if (invalid) {
+    return { error: invalid, ...keep };
+  }
+
+  const check = await checkCandidateChange(meetingId);
+  if (!check.db) {
+    return { error: check.error, ...keep };
+  }
+
+  // 권한: 내가 올린 후보만 바뀌어요. 연 사람도 남의 후보는 못 바꿔요 (D5).
+  const { data: updated, error } = await check.db
+    .from("candidates")
+    .update({ place_text: placeText, note: note || null })
+    .eq("id", candidateId)
+    .eq("meeting_id", meetingId)
+    .eq("participant_id", check.me.id)
+    .select("id");
+  if (error) {
+    console.error("후보 고치기 실패", error);
+    return { error: "후보를 고치지 못했어요. 잠시 뒤 다시 시도해 주세요.", ...keep };
+  }
+  if (!updated || updated.length === 0) {
+    return { error: "내가 올린 후보만 고칠 수 있어요.", ...keep };
+  }
+
+  refresh();
+  return { saved: true };
+}
+
+export type DeleteCandidateState = { error?: string };
+
+// 올린 사람이 자기 후보를 지워요 (S6, D14).
+export async function deleteCandidate(
+  meetingId: string,
+  candidateId: string,
+): Promise<DeleteCandidateState> {
+  const check = await checkCandidateChange(meetingId);
+  if (!check.db) {
+    return { error: check.error };
+  }
+
+  const { data: deleted, error } = await check.db
+    .from("candidates")
+    .delete()
+    .eq("id", candidateId)
+    .eq("meeting_id", meetingId)
+    .eq("participant_id", check.me.id)
+    .select("id");
+  if (error) {
+    console.error("후보 지우기 실패", error);
+    return { error: "후보를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+  if (!deleted || deleted.length === 0) {
+    refresh();
+    return { error: "내가 올린 후보만 지울 수 있어요." };
+  }
+
+  refresh();
   return {};
 }
