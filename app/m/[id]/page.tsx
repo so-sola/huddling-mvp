@@ -11,6 +11,7 @@ import { StartChoosingForm } from "./start-choosing-form";
 import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
 import { VoteButton } from "./vote-button";
 import { CloseVoteButton } from "./close-vote-button";
+import { DrawButton } from "./draw-button";
 import { settleVoteIfClosed } from "@/lib/meeting-result";
 
 const RESULT_TYPE_LABEL: Record<string, string> = {
@@ -192,7 +193,7 @@ async function MeetingContent({
         <CloseVoteButton meetingId={meeting.id} />
       )}
 
-      {/* 상태: 공동 1등. 뽑기 버튼은 S12에서 만들어요. */}
+      {/* 상태: 공동 1등 (후보들과 뽑기 버튼, 참가자 누구나) */}
       {voteClosed && tiedCandidates.length > 0 && (
         <section className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="tie-section">
           <h2 className="font-semibold">
@@ -205,7 +206,7 @@ async function MeetingContent({
               </li>
             ))}
           </ul>
-          <p className="text-gray-500">공동 1등 중 한 곳을 뽑는 기능은 곧 열려요.</p>
+          <DrawButton meetingId={meeting.id} />
         </section>
       )}
 

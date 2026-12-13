@@ -1,4 +1,5 @@
 // 투표 결과를 세고 정하는 서버 전용 함수예요 (S11, decisions D9·D13).
+import { randomInt } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isVoteClosed } from "@/lib/vote-rules";
 
@@ -59,4 +60,50 @@ export async function settleVoteIfClosed(
     return false;
   }
   return true;
+}
+
+// 공동 1등 중 한 곳을 서버에서 뽑아요 (S12, D9).
+// 결과가 비어 있을 때만 저장해서, 여러 사람이 동시에 눌러도 결과는 하나만 남아요.
+// 돌려주는 값: "drawn" = 내가 뽑아서 저장함, "already" = 이미 결과가 있음, "not_tie" = 뽑을 상황이 아님
+export async function drawFromTie(
+  db: AdminClient,
+  meeting: { id: string; status: string; vote_ends_at: string | null },
+  participantId: string,
+): Promise<"drawn" | "already" | "not_tie" | "error"> {
+  if (meeting.status === "done") return "already";
+  if (meeting.status !== "choosing" || !isVoteClosed(meeting.vote_ends_at)) {
+    return "not_tie";
+  }
+
+  const { maxCount, topCandidateIds } = await tallyVotes(db, meeting.id);
+  // 1등이 한 곳이면 뽑기가 아니라 투표로 결정돼요.
+  if (maxCount > 0 && topCandidateIds.length === 1) {
+    await settleVoteIfClosed(db, meeting);
+    return "not_tie";
+  }
+  if (topCandidateIds.length === 0) return "not_tie";
+
+  // 공동 1등마다 같은 확률이에요. 서버에서 뽑아 브라우저가 조작할 수 없어요.
+  const picked = topCandidateIds[randomInt(topCandidateIds.length)];
+
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({
+      status: "done",
+      result_candidate_id: picked,
+      result_type: "tie_draw",
+      decided_at: new Date().toISOString(),
+      drawn_by: participantId,
+    })
+    .eq("id", meeting.id)
+    .eq("status", "choosing")
+    .is("result_candidate_id", null)
+    .select("id");
+
+  if (error) {
+    console.error("뽑기 저장 실패", error);
+    return "error";
+  }
+  // 다른 사람이 먼저 뽑았으면 아무것도 바뀌지 않아요.
+  return updated && updated.length > 0 ? "drawn" : "already";
 }

@@ -22,7 +22,7 @@ import {
   isAllowedVoteDuration,
   isVoteClosed,
 } from "@/lib/vote-rules";
-import { settleVoteIfClosed } from "@/lib/meeting-result";
+import { drawFromTie, settleVoteIfClosed } from "@/lib/meeting-result";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -345,5 +345,39 @@ export async function closeVoteEarly(meetingId: string): Promise<CloseVoteState>
   await settleVoteIfClosed(db, updated[0]);
 
   refresh();
+  return {};
+}
+
+export type DrawTieState = { error?: string };
+
+// 참가자 누구나 공동 1등 중 한 곳을 뽑아요. 뽑기는 서버에서 한 번만 해요 (D9).
+export async function drawTie(meetingId: string): Promise<DrawTieState> {
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status, vote_ends_at")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 이 모임의 참가자만 뽑아요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me) {
+    return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
+  }
+
+  const outcome = await drawFromTie(db, meeting, me.id);
+
+  // 내가 뽑았든 다른 사람이 먼저 뽑았든, 화면을 새로 그려 같은 결과를 보여 줘요.
+  refresh();
+  if (outcome === "not_tie") {
+    return { error: "지금은 뽑기를 할 수 없어요." };
+  }
+  if (outcome === "error") {
+    return { error: "뽑지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
   return {};
 }
