@@ -29,3 +29,9 @@ export function formatDeadline(isoString: string) {
     minute: "2-digit",
   }).format(new Date(isoString));
 }
+
+// 투표 마감 시각이 지났는지 봐요. 마감은 예약 실행 없이 화면을 열거나 투표할 때 시각을 비교해서 판단해요 (D8).
+export function isVoteClosed(voteEndsAt: string | null) {
+  if (!voteEndsAt) return false;
+  return Date.now() >= new Date(voteEndsAt).getTime();
+}

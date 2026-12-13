@@ -8,7 +8,8 @@ import { CandidateForm } from "./candidate-form";
 import { LinkifiedText } from "./linkified-text";
 import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
-import { formatDeadline } from "@/lib/vote-rules";
+import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
+import { VoteButton } from "./vote-button";
 
 const METHOD_LABEL: Record<string, string> = {
   vote: "투표",
@@ -86,6 +87,24 @@ async function MeetingContent({
   const remaining = Math.max(0, MAX_CANDIDATES_PER_PERSON - myCount);
   const isCollecting = meeting.status === "collecting";
   const isChoosing = meeting.status === "choosing";
+  const voteClosed = isChoosing && isVoteClosed(meeting.vote_ends_at);
+
+  // 투표: 서버에서만 표를 읽고, 화면에는 후보별 표 수와 내 선택만 넘겨요.
+  // 누가 어디에 냈는지는 화면으로 보내지 않아요 (D8).
+  const voteCount = new Map<string, number>();
+  let myVoteCandidateId: string | null = null;
+  if (isChoosing) {
+    const { data: votes } = await db
+      .from("votes")
+      .select("participant_id, candidate_id")
+      .eq("meeting_id", meeting.id);
+    for (const vote of votes ?? []) {
+      voteCount.set(vote.candidate_id, (voteCount.get(vote.candidate_id) ?? 0) + 1);
+      if (vote.participant_id === me.id) {
+        myVoteCandidateId = vote.candidate_id;
+      }
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -131,6 +150,15 @@ async function MeetingContent({
         <p className="rounded border p-2 text-sm" data-testid="vote-ends-at">
           후보 받기가 끝났어요. 투표 마감:{" "}
           <b>{formatDeadline(meeting.vote_ends_at)}</b>
+          <br />
+          {/* 상태: 투표 전 / 투표함 / 마감돼서 투표 안 됨 */}
+          <span data-testid="vote-state">
+            {voteClosed
+              ? "투표가 마감됐어요. 더는 투표할 수 없어요."
+              : myVoteCandidateId
+                ? "투표했어요. 마감 전까지 다른 후보로 바꿀 수 있어요."
+                : "아래 후보 중 한 곳을 골라 투표해 주세요. (1인 1표)"}
+          </span>
         </p>
       )}
 
@@ -172,6 +200,25 @@ async function MeetingContent({
                   올린 사람: {participantName.get(candidate.participant_id) ?? "알 수 없음"}
                   {candidate.participant_id === me.id && " (나)"}
                 </p>
+                {isChoosing && (
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
+                    <span data-testid="vote-count">
+                      {voteCount.get(candidate.id) ?? 0}표
+                    </span>
+                    {voteClosed ? (
+                      candidate.id === myVoteCandidateId && (
+                        <span className="text-xs text-gray-500">내가 고른 곳</span>
+                      )
+                    ) : (
+                      <VoteButton
+                        meetingId={meeting.id}
+                        candidateId={candidate.id}
+                        isMine={candidate.id === myVoteCandidateId}
+                        hasVoted={myVoteCandidateId !== null}
+                      />
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

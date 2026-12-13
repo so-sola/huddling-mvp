@@ -20,6 +20,7 @@ import {
   DEFAULT_VOTE_DURATION_MINUTES,
   MIN_CANDIDATES_TO_CHOOSE,
   isAllowedVoteDuration,
+  isVoteClosed,
 } from "@/lib/vote-rules";
 
 export type JoinState = { error?: string; name?: string };
@@ -232,6 +233,69 @@ export async function startChoosing(
   }
   if (!updated || updated.length === 0) {
     return { error: "이미 고르기가 시작됐어요." };
+  }
+
+  refresh();
+  return {};
+}
+
+export type CastVoteState = { error?: string };
+
+// 참가자가 후보 하나에 투표해요. 이미 투표했으면 고른 후보만 바꿔요 (1인 1표, D8).
+export async function castVote(
+  meetingId: string,
+  candidateId: string,
+): Promise<CastVoteState> {
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status, vote_ends_at")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 이 모임의 참가자만 투표해요. 표는 항상 "나"의 것으로만 저장해요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me) {
+    return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
+  }
+
+  // 고르기(투표) 단계에서, 마감 전에만 투표해요.
+  if (meeting.status !== "choosing") {
+    return { error: "지금은 투표할 수 없어요." };
+  }
+  if (isVoteClosed(meeting.vote_ends_at)) {
+    refresh();
+    return { error: "투표가 마감됐어요." };
+  }
+
+  // 고른 후보가 이 모임의 후보인지 확인해요.
+  const { data: candidate } = await db
+    .from("candidates")
+    .select("id")
+    .eq("id", candidateId)
+    .eq("meeting_id", meetingId)
+    .maybeSingle();
+  if (!candidate) {
+    return { error: "후보를 찾을 수 없어요." };
+  }
+
+  // 표가 없으면 새로 넣고, 있으면 고른 후보만 바꿔요.
+  const { error } = await db.from("votes").upsert(
+    {
+      meeting_id: meetingId,
+      participant_id: me.id,
+      candidate_id: candidateId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "meeting_id,participant_id" },
+  );
+  if (error) {
+    console.error("투표 저장 실패", error);
+    return { error: "투표하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }
 
   refresh();
