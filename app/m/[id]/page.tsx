@@ -7,6 +7,8 @@ import { JoinForm } from "./join-form";
 import { CandidateForm } from "./candidate-form";
 import { LinkifiedText } from "./linkified-text";
 import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
+import { StartChoosingForm } from "./start-choosing-form";
+import { formatDeadline } from "@/lib/vote-rules";
 
 const METHOD_LABEL: Record<string, string> = {
   vote: "투표",
@@ -42,7 +44,7 @@ async function MeetingContent({
   const db = createAdminClient();
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, name, place, date_memo, method, status")
+    .select("id, host_id, name, place, date_memo, method, status, vote_ends_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -83,6 +85,7 @@ async function MeetingContent({
   ).length;
   const remaining = Math.max(0, MAX_CANDIDATES_PER_PERSON - myCount);
   const isCollecting = meeting.status === "collecting";
+  const isChoosing = meeting.status === "choosing";
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +118,21 @@ async function MeetingContent({
             {METHOD_LABEL[meeting.method] ?? meeting.method}
           </dd>
         </div>
+        <div>
+          <dt className="inline text-gray-500">단계: </dt>
+          <dd className="inline" data-testid="meeting-status">
+            {isCollecting ? "후보 받는 중" : isChoosing ? "고르는 중" : "결과 나옴"}
+          </dd>
+        </div>
       </dl>
+
+      {/* 상태: 고르기 단계 (마감 시각 보여 줌) */}
+      {isChoosing && meeting.vote_ends_at && (
+        <p className="rounded border p-2 text-sm" data-testid="vote-ends-at">
+          후보 받기가 끝났어요. 투표 마감:{" "}
+          <b>{formatDeadline(meeting.vote_ends_at)}</b>
+        </p>
+      )}
 
       <section className="flex flex-col gap-1 text-sm">
         <h2 className="font-semibold">
@@ -176,6 +193,14 @@ async function MeetingContent({
             </p>
           ))}
       </section>
+
+      {/* 고르기 시작은 연 사람에게만, 후보 받기 단계에서만 보여요 (D5, D7) */}
+      {me.is_host && isCollecting && (
+        <StartChoosingForm
+          meetingId={meeting.id}
+          candidateCount={candidates?.length ?? 0}
+        />
+      )}
 
       {/* 링크 복사는 연 사람에게만 보여요 (S2) */}
       {me.is_host && (

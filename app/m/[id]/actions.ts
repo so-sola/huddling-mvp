@@ -16,6 +16,11 @@ import {
   NOTE_MAX_LENGTH,
   PLACE_TEXT_MAX_LENGTH,
 } from "@/lib/candidate-rules";
+import {
+  DEFAULT_VOTE_DURATION_MINUTES,
+  MIN_CANDIDATES_TO_CHOOSE,
+  isAllowedVoteDuration,
+} from "@/lib/vote-rules";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -159,6 +164,76 @@ export async function addCandidate(
   }
 
   // 화면을 새 목록으로 다시 그려요. 입력칸은 비워요.
+  refresh();
+  return {};
+}
+
+export type StartChoosingState = { error?: string };
+
+// 연 사람이 투표 기간을 골라 고르기를 시작해요. 후보 받기가 닫히고 투표가 열려요.
+export async function startChoosing(
+  meetingId: string,
+  _prevState: StartChoosingState,
+  formData: FormData,
+): Promise<StartChoosingState> {
+  const minutes = Number(
+    formData.get("durationMinutes") ?? DEFAULT_VOTE_DURATION_MINUTES,
+  );
+  if (!isAllowedVoteDuration(minutes)) {
+    return { error: "투표 기간을 다시 골라 주세요." };
+  }
+
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 연 사람만 시작해요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me?.is_host) {
+    return { error: "모임을 연 사람만 고르기를 시작할 수 있어요." };
+  }
+
+  if (meeting.status !== "collecting") {
+    return { error: "이미 고르기가 시작됐어요." };
+  }
+
+  // 후보가 2곳 이상이어야 해요.
+  const { count } = await db
+    .from("candidates")
+    .select("id", { count: "exact", head: true })
+    .eq("meeting_id", meetingId);
+  if ((count ?? 0) < MIN_CANDIDATES_TO_CHOOSE) {
+    return {
+      error: `후보가 ${MIN_CANDIDATES_TO_CHOOSE}곳 이상 있어야 고르기를 시작할 수 있어요.`,
+    };
+  }
+
+  // 마감 시각 = 지금 + 고른 기간. (버튼을 누른 순간에 서버에서 계산해요)
+  const voteEndsAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+
+  // 아직 후보 받기 단계일 때만 바꿔요. 두 번 눌러도 한 번만 바뀌어요.
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({ status: "choosing", vote_ends_at: voteEndsAt })
+    .eq("id", meetingId)
+    .eq("status", "collecting")
+    .select("id");
+
+  if (error) {
+    console.error("고르기 시작 실패", error);
+    return { error: "고르기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+  if (!updated || updated.length === 0) {
+    return { error: "이미 고르기가 시작됐어요." };
+  }
+
   refresh();
   return {};
 }
