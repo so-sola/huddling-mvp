@@ -22,6 +22,7 @@ import {
   isAllowedVoteDuration,
   isVoteClosed,
 } from "@/lib/vote-rules";
+import { settleVoteIfClosed } from "@/lib/meeting-result";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -297,6 +298,51 @@ export async function castVote(
     console.error("투표 저장 실패", error);
     return { error: "투표하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }
+
+  refresh();
+  return {};
+}
+
+export type CloseVoteState = { error?: string };
+
+// 연 사람이 투표를 먼저 마감해요. 마감 시각을 "지금"으로 당기고 바로 결과를 정해요 (D8, S11).
+export async function closeVoteEarly(meetingId: string): Promise<CloseVoteState> {
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status, vote_ends_at")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 연 사람만 먼저 마감해요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me?.is_host) {
+    return { error: "모임을 연 사람만 먼저 마감할 수 있어요." };
+  }
+
+  if (meeting.status !== "choosing" || isVoteClosed(meeting.vote_ends_at)) {
+    refresh();
+    return { error: "이미 투표가 마감됐어요." };
+  }
+
+  const now = new Date().toISOString();
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({ vote_ends_at: now })
+    .eq("id", meetingId)
+    .eq("status", "choosing")
+    .select("id, status, vote_ends_at");
+  if (error || !updated?.[0]) {
+    console.error("먼저 마감 실패", error);
+    return { error: "마감하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+
+  // 1등이 한 곳이면 바로 결과를 저장해요. 공동 1등이면 저장하지 않아요 (S12).
+  await settleVoteIfClosed(db, updated[0]);
 
   refresh();
   return {};

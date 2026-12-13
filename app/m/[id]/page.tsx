@@ -10,6 +10,17 @@ import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
 import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
 import { VoteButton } from "./vote-button";
+import { CloseVoteButton } from "./close-vote-button";
+import { settleVoteIfClosed } from "@/lib/meeting-result";
+
+const RESULT_TYPE_LABEL: Record<string, string> = {
+  vote: "투표로 결정",
+  tie_draw: "공동 1등 중 뽑기로 결정",
+  random: "랜덤으로 결정",
+};
+
+const MEETING_COLUMNS =
+  "id, host_id, name, place, date_memo, method, status, vote_ends_at, result_candidate_id, result_type, decided_at";
 
 const METHOD_LABEL: Record<string, string> = {
   vote: "투표",
@@ -43,11 +54,10 @@ async function MeetingContent({
   }
 
   const db = createAdminClient();
-  const { data: meeting } = await db
-    .from("meetings")
-    .select("id, host_id, name, place, date_memo, method, status, vote_ends_at")
-    .eq("id", id)
-    .maybeSingle();
+  const loadMeeting = async () =>
+    (await db.from("meetings").select(MEETING_COLUMNS).eq("id", id).maybeSingle())
+      .data;
+  let meeting = await loadMeeting();
 
   // 상태: 없는 모임
   if (!meeting) {
@@ -62,6 +72,11 @@ async function MeetingContent({
   // 권한: 이름을 적기 전에는 모임 내용을 보여 주지 않아요 (D15).
   if (!me) {
     return <JoinForm meetingId={meeting.id} />;
+  }
+
+  // 화면을 열 때 투표 마감 여부를 확인해요. 1등이 한 곳이면 결과를 저장하고 다시 읽어요 (S11).
+  if (await settleVoteIfClosed(db, meeting)) {
+    meeting = (await loadMeeting()) ?? meeting;
   }
 
   // 상태: 모임 화면 (참가자 이름 목록)
@@ -87,13 +102,14 @@ async function MeetingContent({
   const remaining = Math.max(0, MAX_CANDIDATES_PER_PERSON - myCount);
   const isCollecting = meeting.status === "collecting";
   const isChoosing = meeting.status === "choosing";
+  const isDone = meeting.status === "done";
   const voteClosed = isChoosing && isVoteClosed(meeting.vote_ends_at);
 
   // 투표: 서버에서만 표를 읽고, 화면에는 후보별 표 수와 내 선택만 넘겨요.
   // 누가 어디에 냈는지는 화면으로 보내지 않아요 (D8).
   const voteCount = new Map<string, number>();
   let myVoteCandidateId: string | null = null;
-  if (isChoosing) {
+  if (isChoosing || isDone) {
     const { data: votes } = await db
       .from("votes")
       .select("participant_id, candidate_id")
@@ -105,6 +121,15 @@ async function MeetingContent({
       }
     }
   }
+
+  // 공동 1등 (마감됐는데 결과가 저장되지 않은 경우). 0표면 모든 후보예요 (D9).
+  const maxVotes = Math.max(0, ...(candidates ?? []).map((c) => voteCount.get(c.id) ?? 0));
+  const tiedCandidates = voteClosed
+    ? (candidates ?? []).filter((c) => (voteCount.get(c.id) ?? 0) === maxVotes)
+    : [];
+  const resultCandidate = isDone
+    ? (candidates ?? []).find((c) => c.id === meeting.result_candidate_id)
+    : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -162,6 +187,46 @@ async function MeetingContent({
         </p>
       )}
 
+      {/* 투표 중: 연 사람에게만 "먼저 마감" (D5, D8) */}
+      {me.is_host && isChoosing && !voteClosed && (
+        <CloseVoteButton meetingId={meeting.id} />
+      )}
+
+      {/* 상태: 공동 1등. 뽑기 버튼은 S12에서 만들어요. */}
+      {voteClosed && tiedCandidates.length > 0 && (
+        <section className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="tie-section">
+          <h2 className="font-semibold">
+            공동 1등 ({tiedCandidates.length}곳, 각 {maxVotes}표)
+          </h2>
+          <ul className="list-disc pl-5">
+            {tiedCandidates.map((candidate) => (
+              <li key={candidate.id}>
+                <LinkifiedText text={candidate.place_text} />
+              </li>
+            ))}
+          </ul>
+          <p className="text-gray-500">공동 1등 중 한 곳을 뽑는 기능은 곧 열려요.</p>
+        </section>
+      )}
+
+      {/* 상태: 결과 (가게, 링크, 정해진 방법). 결과는 바꿀 수 없어요 (D13). */}
+      {isDone && resultCandidate && (
+        <section className="flex flex-col gap-1 rounded border-2 border-black p-3 text-sm" data-testid="result-section">
+          <p className="text-xs text-gray-500">최종 결과</p>
+          <p className="text-base font-semibold" data-testid="result-place">
+            <LinkifiedText text={resultCandidate.place_text} />
+          </p>
+          {resultCandidate.note && (
+            <p className="text-gray-500">조건: {resultCandidate.note}</p>
+          )}
+          <p data-testid="result-type">
+            {RESULT_TYPE_LABEL[meeting.result_type ?? ""] ?? "결정됨"}
+            {meeting.decided_at && ` · ${formatDeadline(meeting.decided_at)}`}
+          </p>
+          <p className="text-xs text-gray-500">결과가 정해져서 모임이 잠겼어요.</p>
+        </section>
+      )}
+
       <section className="flex flex-col gap-1 text-sm">
         <h2 className="font-semibold">
           참가자 ({participants?.length ?? 0}명)
@@ -200,12 +265,12 @@ async function MeetingContent({
                   올린 사람: {participantName.get(candidate.participant_id) ?? "알 수 없음"}
                   {candidate.participant_id === me.id && " (나)"}
                 </p>
-                {isChoosing && (
+                {(isChoosing || isDone) && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
                     <span data-testid="vote-count">
                       {voteCount.get(candidate.id) ?? 0}표
                     </span>
-                    {voteClosed ? (
+                    {voteClosed || isDone ? (
                       candidate.id === myVoteCandidateId && (
                         <span className="text-xs text-gray-500">내가 고른 곳</span>
                       )
