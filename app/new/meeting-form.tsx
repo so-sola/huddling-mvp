@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { createMeeting, type CreateMeetingState } from "./actions";
+import { DEFAULT_MEETING_METHOD, MEETING_METHODS } from "@/lib/meeting-method";
 
 const initialState: CreateMeetingState = {};
 
@@ -55,9 +56,29 @@ export function MeetingForm() {
           className="rounded border px-3 py-2"
         />
       </label>
-      <p className="text-xs text-gray-500">
-        고르는 방식: 투표 (지금은 투표만 있어요)
-      </p>
+      <fieldset className="flex flex-col gap-1 text-sm">
+        <legend>고르는 방식 (선택, 안 고르면 투표)</legend>
+        {MEETING_METHODS.map((method) => (
+          <label key={method.value} className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="method"
+              value={method.value}
+              defaultChecked={
+                (values?.method ?? DEFAULT_MEETING_METHOD) === method.value
+              }
+              className="mt-1"
+            />
+            <span>
+              {method.label}
+              <span className="block text-xs text-gray-500">{method.hint}</span>
+            </span>
+          </label>
+        ))}
+        <span className="text-xs text-gray-500">
+          후보를 받는 동안에는 나중에 바꿀 수 있어요.
+        </span>
+      </fieldset>
       <button
         type="submit"
         disabled={pending}

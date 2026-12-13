@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DEFAULT_MEETING_METHOD, isMeetingMethod } from "@/lib/meeting-method";
 
 // 로그아웃하고 로그인 화면으로 보내요.
 export async function signOut() {
@@ -13,7 +14,13 @@ export async function signOut() {
 
 export type CreateMeetingState = {
   error?: string;
-  values?: { name: string; hostName: string; place: string; dateMemo: string };
+  values?: {
+    name: string;
+    hostName: string;
+    place: string;
+    dateMemo: string;
+    method: string;
+  };
 };
 
 // 모임을 만들고, 연 사람을 참가자로 함께 저장한 뒤 모임 화면으로 보내요.
@@ -32,6 +39,8 @@ export async function createMeeting(
     hostName: String(formData.get("hostName") ?? "").trim(),
     place: String(formData.get("place") ?? "").trim(),
     dateMemo: String(formData.get("dateMemo") ?? "").trim(),
+    // 방식을 고르지 않으면 투표예요 (PRD 지킬 것 1).
+    method: String(formData.get("method") || DEFAULT_MEETING_METHOD),
   };
 
   // 입력 확인: 필수 칸 세 개
@@ -56,9 +65,13 @@ export async function createMeeting(
     };
   }
 
+  if (!isMeetingMethod(values.method)) {
+    return { error: "고르는 방식을 다시 골라 주세요.", values };
+  }
+
   const db = createAdminClient();
 
-  // 모임 저장: 방식은 투표(vote), 단계는 후보 받기(collecting)로 시작해요.
+  // 모임 저장: 방식은 고른 것(기본 투표), 단계는 후보 받기(collecting)로 시작해요.
   // host_id는 입력값이 아니라 로그인 정보에서 넣어요.
   const { data: meeting, error: meetingError } = await db
     .from("meetings")
@@ -67,7 +80,7 @@ export async function createMeeting(
       name: values.name,
       place: values.place,
       date_memo: values.dateMemo || null,
-      method: "vote",
+      method: values.method,
       status: "collecting",
     })
     .select("id")

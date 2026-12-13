@@ -107,3 +107,46 @@ export async function drawFromTie(
   // 다른 사람이 먼저 뽑았으면 아무것도 바뀌지 않아요.
   return updated && updated.length > 0 ? "drawn" : "already";
 }
+
+// 랜덤 방식: 후보 전체에서 한 곳을 서버가 뽑아요 (S10, D10).
+// 결과가 비어 있을 때만 저장해서, 새로고침하거나 동시에 눌러도 결과는 하나예요. 다시 뽑기는 없어요 (PRD 지킬 것 3).
+export async function drawRandomCandidate(
+  db: AdminClient,
+  meeting: { id: string; status: string; method: string },
+  participantId: string,
+): Promise<"drawn" | "already" | "not_random" | "error"> {
+  if (meeting.status === "done") return "already";
+  if (meeting.status !== "choosing" || meeting.method !== "random") {
+    return "not_random";
+  }
+
+  const { data: candidates } = await db
+    .from("candidates")
+    .select("id")
+    .eq("meeting_id", meeting.id);
+  if (!candidates || candidates.length === 0) return "not_random";
+
+  // 후보마다 같은 확률이에요. 서버에서 뽑아 브라우저가 조작할 수 없어요.
+  const picked = candidates[randomInt(candidates.length)].id;
+
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({
+      status: "done",
+      result_candidate_id: picked,
+      result_type: "random",
+      decided_at: new Date().toISOString(),
+      drawn_by: participantId,
+    })
+    .eq("id", meeting.id)
+    .eq("status", "choosing")
+    .eq("method", "random")
+    .is("result_candidate_id", null)
+    .select("id");
+
+  if (error) {
+    console.error("랜덤 뽑기 저장 실패", error);
+    return "error";
+  }
+  return updated && updated.length > 0 ? "drawn" : "already";
+}

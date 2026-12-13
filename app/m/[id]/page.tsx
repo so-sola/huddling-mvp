@@ -8,6 +8,8 @@ import { CandidateForm } from "./candidate-form";
 import { LinkifiedText } from "./linkified-text";
 import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
+import { MethodForm } from "./method-form";
+import { RandomDrawButton } from "./random-draw-button";
 import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
 import { VoteButton } from "./vote-button";
 import { CloseVoteButton } from "./close-vote-button";
@@ -104,13 +106,17 @@ async function MeetingContent({
   const isCollecting = meeting.status === "collecting";
   const isChoosing = meeting.status === "choosing";
   const isDone = meeting.status === "done";
-  const voteClosed = isChoosing && isVoteClosed(meeting.vote_ends_at);
+  // 방식: 투표면 표 수·투표 버튼, 랜덤이면 "뽑기" 버튼을 보여 줘요 (S10).
+  const isVoteMethod = meeting.method === "vote";
+  const isRandomMethod = meeting.method === "random";
+  const voteClosed =
+    isVoteMethod && isChoosing && isVoteClosed(meeting.vote_ends_at);
 
   // 투표: 서버에서만 표를 읽고, 화면에는 후보별 표 수와 내 선택만 넘겨요.
   // 누가 어디에 냈는지는 화면으로 보내지 않아요 (D8).
   const voteCount = new Map<string, number>();
   let myVoteCandidateId: string | null = null;
-  if (isChoosing || isDone) {
+  if (isVoteMethod && (isChoosing || isDone)) {
     const { data: votes } = await db
       .from("votes")
       .select("participant_id, candidate_id")
@@ -189,7 +195,7 @@ async function MeetingContent({
       )}
 
       {/* 투표 중: 연 사람에게만 "먼저 마감" (D5, D8) */}
-      {me.is_host && isChoosing && !voteClosed && (
+      {me.is_host && isVoteMethod && isChoosing && !voteClosed && (
         <CloseVoteButton meetingId={meeting.id} />
       )}
 
@@ -207,6 +213,17 @@ async function MeetingContent({
             ))}
           </ul>
           <DrawButton meetingId={meeting.id} />
+        </section>
+      )}
+
+      {/* 상태: 랜덤 뽑기 (참가자 누구나, 한 번만) (S10, D10) */}
+      {isRandomMethod && isChoosing && (
+        <section className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="random-section">
+          <h2 className="font-semibold">랜덤으로 한 곳 뽑기</h2>
+          <p className="text-gray-500">
+            후보 {candidates?.length ?? 0}곳 중 한 곳을 같은 확률로 뽑아요. 아무나 눌러도 돼요.
+          </p>
+          <RandomDrawButton meetingId={meeting.id} />
         </section>
       )}
 
@@ -266,7 +283,7 @@ async function MeetingContent({
                   올린 사람: {participantName.get(candidate.participant_id) ?? "알 수 없음"}
                   {candidate.participant_id === me.id && " (나)"}
                 </p>
-                {(isChoosing || isDone) && (
+                {isVoteMethod && (isChoosing || isDone) && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
                     <span data-testid="vote-count">
                       {voteCount.get(candidate.id) ?? 0}표
@@ -308,10 +325,16 @@ async function MeetingContent({
       </section>
 
       {/* 고르기 시작은 연 사람에게만, 후보 받기 단계에서만 보여요 (D5, D7) */}
+      {/* 방식 바꾸기는 연 사람에게만, 후보 받기 단계에서만 보여요 (D5, S10) */}
+      {me.is_host && isCollecting && (
+        <MethodForm meetingId={meeting.id} currentMethod={meeting.method} />
+      )}
+
       {me.is_host && isCollecting && (
         <StartChoosingForm
           meetingId={meeting.id}
           candidateCount={candidates?.length ?? 0}
+          method={meeting.method}
         />
       )}
 

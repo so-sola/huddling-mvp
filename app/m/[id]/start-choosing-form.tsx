@@ -15,9 +15,11 @@ const initialState: StartChoosingState = {};
 export function StartChoosingForm({
   meetingId,
   candidateCount,
+  method,
 }: {
   meetingId: string;
   candidateCount: number;
+  method: string;
 }) {
   const [state, formAction, pending] = useActionState(
     startChoosing.bind(null, meetingId),
@@ -32,6 +34,8 @@ export function StartChoosingForm({
       data-testid="start-choosing-form"
     >
       <p className="font-semibold">고르기 시작 (모임을 연 사람만 보여요)</p>
+      {/* 랜덤이면 투표 기간을 받지 않아요 (S10) */}
+      {method === "vote" ? (
       <label className="flex flex-col gap-1">
         투표 기간
         <select
@@ -47,6 +51,11 @@ export function StartChoosingForm({
           ))}
         </select>
       </label>
+      ) : (
+        <p className="text-gray-500" data-testid="random-start-hint">
+          랜덤 방식이라 투표 기간이 없어요. 시작하면 누구나 &quot;뽑기&quot;를 누를 수 있어요.
+        </p>
+      )}
       <button
         type="submit"
         disabled={!canStart || pending}

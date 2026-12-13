@@ -22,7 +22,12 @@ import {
   isAllowedVoteDuration,
   isVoteClosed,
 } from "@/lib/vote-rules";
-import { drawFromTie, settleVoteIfClosed } from "@/lib/meeting-result";
+import {
+  drawFromTie,
+  drawRandomCandidate,
+  settleVoteIfClosed,
+} from "@/lib/meeting-result";
+import { isMeetingMethod } from "@/lib/meeting-method";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -172,24 +177,18 @@ export async function addCandidate(
 
 export type StartChoosingState = { error?: string };
 
-// 연 사람이 투표 기간을 골라 고르기를 시작해요. 후보 받기가 닫히고 투표가 열려요.
+// 연 사람이 고르기를 시작해요. 후보 받기가 닫혀요.
+// 투표면 투표 기간을 받아 마감 시각을 정하고, 랜덤이면 기간 없이 바로 "뽑기"가 열려요 (S10).
 export async function startChoosing(
   meetingId: string,
   _prevState: StartChoosingState,
   formData: FormData,
 ): Promise<StartChoosingState> {
-  const minutes = Number(
-    formData.get("durationMinutes") ?? DEFAULT_VOTE_DURATION_MINUTES,
-  );
-  if (!isAllowedVoteDuration(minutes)) {
-    return { error: "투표 기간을 다시 골라 주세요." };
-  }
-
   const db = createAdminClient();
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status")
+    .select("id, host_id, status, method")
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -217,8 +216,18 @@ export async function startChoosing(
     };
   }
 
-  // 마감 시각 = 지금 + 고른 기간. (버튼을 누른 순간에 서버에서 계산해요)
-  const voteEndsAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  // 투표: 마감 시각 = 지금 + 고른 기간. (버튼을 누른 순간에 서버에서 계산해요)
+  // 랜덤: 투표 기간이 없어서 마감 시각을 비워 둬요.
+  let voteEndsAt: string | null = null;
+  if (meeting.method === "vote") {
+    const minutes = Number(
+      formData.get("durationMinutes") ?? DEFAULT_VOTE_DURATION_MINUTES,
+    );
+    if (!isAllowedVoteDuration(minutes)) {
+      return { error: "투표 기간을 다시 골라 주세요." };
+    }
+    voteEndsAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  }
 
   // 아직 후보 받기 단계일 때만 바꿔요. 두 번 눌러도 한 번만 바뀌어요.
   const { data: updated, error } = await db
@@ -251,7 +260,7 @@ export async function castVote(
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status, vote_ends_at")
+    .select("id, host_id, status, vote_ends_at, method")
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -264,8 +273,8 @@ export async function castVote(
     return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
   }
 
-  // 고르기(투표) 단계에서, 마감 전에만 투표해요.
-  if (meeting.status !== "choosing") {
+  // 투표 방식의 고르기 단계에서, 마감 전에만 투표해요.
+  if (meeting.status !== "choosing" || meeting.method !== "vote") {
     return { error: "지금은 투표할 수 없어요." };
   }
   if (isVoteClosed(meeting.vote_ends_at)) {
@@ -311,7 +320,7 @@ export async function closeVoteEarly(meetingId: string): Promise<CloseVoteState>
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status, vote_ends_at")
+    .select("id, host_id, status, vote_ends_at, method")
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -322,6 +331,11 @@ export async function closeVoteEarly(meetingId: string): Promise<CloseVoteState>
   const me = await getCurrentParticipant(meeting);
   if (!me?.is_host) {
     return { error: "모임을 연 사람만 먼저 마감할 수 있어요." };
+  }
+
+  // 먼저 마감은 투표 방식에만 있어요. 랜덤은 "뽑기"로 정해요 (S10).
+  if (meeting.method !== "vote") {
+    return { error: "랜덤 방식에는 투표 마감이 없어요." };
   }
 
   if (meeting.status !== "choosing" || isVoteClosed(meeting.vote_ends_at)) {
@@ -356,7 +370,7 @@ export async function drawTie(meetingId: string): Promise<DrawTieState> {
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status, vote_ends_at")
+    .select("id, host_id, status, vote_ends_at, method")
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -369,11 +383,99 @@ export async function drawTie(meetingId: string): Promise<DrawTieState> {
     return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
   }
 
+  // 공동 1등 뽑기는 투표 방식에만 있어요.
+  if (meeting.method !== "vote") {
+    return { error: "지금은 뽑기를 할 수 없어요." };
+  }
+
   const outcome = await drawFromTie(db, meeting, me.id);
 
   // 내가 뽑았든 다른 사람이 먼저 뽑았든, 화면을 새로 그려 같은 결과를 보여 줘요.
   refresh();
   if (outcome === "not_tie") {
+    return { error: "지금은 뽑기를 할 수 없어요." };
+  }
+  if (outcome === "error") {
+    return { error: "뽑지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+  return {};
+}
+
+export type ChangeMethodState = { error?: string; saved?: boolean };
+
+// 연 사람이 후보를 받는 동안 고르는 방식을 바꿔요 (D5, S10).
+export async function changeMethod(
+  meetingId: string,
+  _prevState: ChangeMethodState,
+  formData: FormData,
+): Promise<ChangeMethodState> {
+  const method = String(formData.get("method") ?? "");
+  if (!isMeetingMethod(method)) {
+    return { error: "고르는 방식을 다시 골라 주세요." };
+  }
+
+  const db = createAdminClient();
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 연 사람만 바꿔요. 함께하는 사람은 못 바꿔요 (D5).
+  const me = await getCurrentParticipant(meeting);
+  if (!me?.is_host) {
+    return { error: "모임을 연 사람만 방식을 바꿀 수 있어요." };
+  }
+
+  // 후보 받기 단계에서만 바꿔요.
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({ method })
+    .eq("id", meetingId)
+    .eq("status", "collecting")
+    .select("id");
+  if (error) {
+    console.error("방식 바꾸기 실패", error);
+    return { error: "방식을 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+  if (!updated || updated.length === 0) {
+    refresh();
+    return { error: "고르기가 시작돼서 방식을 바꿀 수 없어요." };
+  }
+
+  refresh();
+  return { saved: true };
+}
+
+export type DrawRandomState = { error?: string };
+
+// 랜덤 방식: 참가자 누구나 "뽑기"를 눌러요. 서버가 한 번만 뽑아요 (D10, PRD 지킬 것 3).
+export async function drawRandom(meetingId: string): Promise<DrawRandomState> {
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status, method")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요." };
+  }
+
+  // 권한: 이 모임의 참가자만 뽑아요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me) {
+    return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
+  }
+
+  const outcome = await drawRandomCandidate(db, meeting, me.id);
+
+  // 내가 뽑았든 다른 사람이 먼저 뽑았든, 화면을 새로 그려 같은 결과를 보여 줘요.
+  refresh();
+  if (outcome === "not_random") {
     return { error: "지금은 뽑기를 할 수 없어요." };
   }
   if (outcome === "error") {
