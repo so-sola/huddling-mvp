@@ -10,6 +10,7 @@ import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
 import { CandidateOwnerActions } from "./candidate-owner-actions";
 import { MethodForm } from "./method-form";
+import { DeleteMeeting } from "./delete-meeting";
 import { DeadlineForm } from "./deadline-form";
 import {
   applyCandidateDeadline,
@@ -406,6 +407,9 @@ async function MeetingContent({
           <CopyLinkButton />
         </div>
       )}
+
+      {/* 모임 삭제는 연 사람에게만, 어느 단계에서든 (D5, D14, S13) */}
+      {me.is_host && <DeleteMeeting meetingId={meeting.id} />}
     </div>
   );
 }

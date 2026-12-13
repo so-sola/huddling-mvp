@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentUser } from "@/lib/supabase/server";
 import {
   PARTICIPANT_COOKIE_MAX_AGE,
   createParticipantToken,
@@ -677,4 +678,35 @@ export async function setCandidateDeadline(
     return { error: "고르기가 시작돼서 마감 시각을 바꿀 수 없어요." };
   }
   return {};
+}
+
+export type DeleteMeetingState = { error?: string; deleted?: boolean };
+
+// 연 사람이 모임을 지워요. 참가자·후보·투표는 DB가 함께 지워요 (D5, D14, S13).
+export async function deleteMeeting(
+  meetingId: string,
+): Promise<DeleteMeetingState> {
+  // 권한: 로그인 계정이 모임을 연 계정이어야 해요.
+  const user = await getCurrentUser();
+  if (!user) {
+    return { error: "모임을 연 사람만 삭제할 수 있어요." };
+  }
+
+  const db = createAdminClient();
+  const { data: deleted, error } = await db
+    .from("meetings")
+    .delete()
+    .eq("id", meetingId)
+    .eq("host_id", user.id)
+    .select("id");
+  if (error) {
+    console.error("모임 삭제 실패", error);
+    return { error: "모임을 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  }
+  if (!deleted || deleted.length === 0) {
+    return { error: "모임을 연 사람만 삭제할 수 있어요." };
+  }
+
+  // 화면은 브라우저가 새로고침해서 "없는 모임"을 보여 줘요.
+  return { deleted: true };
 }
