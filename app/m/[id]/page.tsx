@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentParticipant } from "@/lib/participant";
 import { CopyLinkButton } from "./copy-link-button";
 import { JoinForm } from "./join-form";
+import { CandidateForm } from "./candidate-form";
+import { LinkifiedText } from "./linkified-text";
+import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 
 const METHOD_LABEL: Record<string, string> = {
   vote: "투표",
@@ -39,7 +42,7 @@ async function MeetingContent({
   const db = createAdminClient();
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, name, place, date_memo, method")
+    .select("id, host_id, name, place, date_memo, method, status")
     .eq("id", id)
     .maybeSingle();
 
@@ -64,6 +67,22 @@ async function MeetingContent({
     .select("id, name, is_host")
     .eq("meeting_id", meeting.id)
     .order("created_at", { ascending: true });
+
+  // 후보 목록 (권한: 여기까지 왔으면 이 모임의 참가자예요)
+  const { data: candidates } = await db
+    .from("candidates")
+    .select("id, participant_id, place_text, note")
+    .eq("meeting_id", meeting.id)
+    .order("created_at", { ascending: true });
+
+  const participantName = new Map(
+    (participants ?? []).map((participant) => [participant.id, participant.name]),
+  );
+  const myCount = (candidates ?? []).filter(
+    (candidate) => candidate.participant_id === me.id,
+  ).length;
+  const remaining = Math.max(0, MAX_CANDIDATES_PER_PERSON - myCount);
+  const isCollecting = meeting.status === "collecting";
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,6 +133,48 @@ async function MeetingContent({
         <p className="text-xs text-gray-500">
           새로 들어온 사람은 새로고침하면 보여요.
         </p>
+      </section>
+
+      <section className="flex flex-col gap-2 text-sm" data-testid="candidate-section">
+        <h2 className="font-semibold">후보 ({candidates?.length ?? 0}곳)</h2>
+
+        {/* 상태: 후보 없음 */}
+        {(candidates?.length ?? 0) === 0 ? (
+          <p className="text-gray-500" data-testid="no-candidates">
+            아직 올라온 후보가 없어요. 첫 후보를 올려 주세요.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2" data-testid="candidate-list">
+            {candidates?.map((candidate) => (
+              <li key={candidate.id} className="rounded border p-2">
+                <LinkifiedText text={candidate.place_text} />
+                {candidate.note && (
+                  <p className="text-gray-500">조건: {candidate.note}</p>
+                )}
+                <p className="text-xs text-gray-500">
+                  올린 사람: {participantName.get(candidate.participant_id) ?? "알 수 없음"}
+                  {candidate.participant_id === me.id && " (나)"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* 상태: 목록과 입력칸 (장소를 함께 보여 줌) / 3곳을 다 올림 */}
+        {isCollecting &&
+          (remaining > 0 ? (
+            <>
+              <p className="text-gray-500">
+                장소: <b>{meeting.place}</b> · 이 장소를 기준으로 가고 싶은
+                곳을 올려 주세요.
+              </p>
+              <CandidateForm meetingId={meeting.id} remaining={remaining} />
+            </>
+          ) : (
+            <p className="rounded border p-2 text-gray-500" data-testid="candidate-limit">
+              후보를 {MAX_CANDIDATES_PER_PERSON}곳 모두 올렸어요.
+            </p>
+          ))}
       </section>
 
       {/* 링크 복사는 연 사람에게만 보여요 (S2) */}

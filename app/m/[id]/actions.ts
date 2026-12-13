@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -10,6 +11,11 @@ import {
   hashParticipantToken,
   participantCookieName,
 } from "@/lib/participant";
+import {
+  MAX_CANDIDATES_PER_PERSON,
+  NOTE_MAX_LENGTH,
+  PLACE_TEXT_MAX_LENGTH,
+} from "@/lib/candidate-rules";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -76,4 +82,83 @@ export async function joinMeeting(
   });
 
   redirect(`/m/${meetingId}`);
+}
+
+export type AddCandidateState = { error?: string; placeText?: string; note?: string };
+
+// 참가자가 후보를 올려요. 모임을 연 사람의 승인은 필요 없어요 (PRD 지킬 것 2).
+export async function addCandidate(
+  meetingId: string,
+  _prevState: AddCandidateState,
+  formData: FormData,
+): Promise<AddCandidateState> {
+  const placeText = String(formData.get("placeText") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+  const keep = { placeText, note };
+
+  if (!placeText) {
+    return { error: "지도 링크나 가게 이름을 적어 주세요.", ...keep };
+  }
+  if (placeText.length > PLACE_TEXT_MAX_LENGTH) {
+    return {
+      error: `지도 링크나 가게 이름은 ${PLACE_TEXT_MAX_LENGTH}자까지 적을 수 있어요.`,
+      ...keep,
+    };
+  }
+  if (note.length > NOTE_MAX_LENGTH) {
+    return {
+      error: `조건·한마디는 ${NOTE_MAX_LENGTH}자까지 적을 수 있어요.`,
+      ...keep,
+    };
+  }
+
+  const db = createAdminClient();
+
+  const { data: meeting } = await db
+    .from("meetings")
+    .select("id, host_id, status")
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요.", ...keep };
+  }
+
+  // 권한: 이 모임의 참가자만 올려요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me) {
+    return { error: "먼저 이름을 적고 모임에 들어와 주세요.", ...keep };
+  }
+
+  // 후보 받기 단계에서만 올려요.
+  if (meeting.status !== "collecting") {
+    return { error: "후보 받기가 끝났어요.", ...keep };
+  }
+
+  // 한 사람 최대 3곳
+  const { count } = await db
+    .from("candidates")
+    .select("id", { count: "exact", head: true })
+    .eq("meeting_id", meetingId)
+    .eq("participant_id", me.id);
+  if ((count ?? 0) >= MAX_CANDIDATES_PER_PERSON) {
+    return {
+      error: `후보는 한 사람이 ${MAX_CANDIDATES_PER_PERSON}곳까지 올릴 수 있어요.`,
+      ...keep,
+    };
+  }
+
+  const { error } = await db.from("candidates").insert({
+    meeting_id: meetingId,
+    participant_id: me.id,
+    place_text: placeText,
+    note: note || null,
+  });
+  if (error) {
+    console.error("후보 저장 실패", error);
+    return { error: "후보를 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.", ...keep };
+  }
+
+  // 화면을 새 목록으로 다시 그려요. 입력칸은 비워요.
+  refresh();
+  return {};
 }
