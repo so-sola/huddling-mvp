@@ -10,6 +10,11 @@ import { MAX_CANDIDATES_PER_PERSON } from "@/lib/candidate-rules";
 import { StartChoosingForm } from "./start-choosing-form";
 import { CandidateOwnerActions } from "./candidate-owner-actions";
 import { MethodForm } from "./method-form";
+import { DeadlineForm } from "./deadline-form";
+import {
+  applyCandidateDeadline,
+  toDeadlineInput,
+} from "@/lib/candidate-deadline";
 import { RandomDrawButton } from "./random-draw-button";
 import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
 import { VoteButton } from "./vote-button";
@@ -24,7 +29,7 @@ const RESULT_TYPE_LABEL: Record<string, string> = {
 };
 
 const MEETING_COLUMNS =
-  "id, host_id, name, place, date_memo, method, status, vote_ends_at, result_candidate_id, result_type, decided_at";
+  "id, host_id, name, place, date_memo, method, status, vote_ends_at, result_candidate_id, result_type, decided_at, candidate_deadline, vote_duration_minutes, deadline_dropped";
 
 const METHOD_LABEL: Record<string, string> = {
   vote: "투표",
@@ -58,9 +63,17 @@ async function MeetingContent({
   }
 
   const db = createAdminClient();
+  // Next는 한 화면을 그리는 동안 같은 읽기 요청의 결과를 다시 써요. 마감을 처리한 뒤
+  // 바뀐 값을 읽어야 해서, AbortController 신호를 넘겨 그 재사용을 꺼요.
   const loadMeeting = async () =>
-    (await db.from("meetings").select(MEETING_COLUMNS).eq("id", id).maybeSingle())
-      .data;
+    (
+      await db
+        .from("meetings")
+        .select(MEETING_COLUMNS)
+        .eq("id", id)
+        .abortSignal(new AbortController().signal)
+        .maybeSingle()
+    ).data;
   let meeting = await loadMeeting();
 
   // 상태: 없는 모임
@@ -76,6 +89,11 @@ async function MeetingContent({
   // 권한: 이름을 적기 전에는 모임 내용을 보여 주지 않아요 (D15).
   if (!me) {
     return <JoinForm meetingId={meeting.id} />;
+  }
+
+  // 화면을 열 때 후보 마감 시각을 확인해요. 고르기를 시작하거나 마감을 없애요 (S8).
+  if ((await applyCandidateDeadline(db, meeting)) !== "none") {
+    meeting = (await loadMeeting()) ?? meeting;
   }
 
   // 화면을 열 때 투표 마감 여부를 확인해요. 1등이 한 곳이면 결과를 저장하고 다시 읽어요 (S11).
@@ -217,6 +235,26 @@ async function MeetingContent({
         </section>
       )}
 
+      {/* 상태: 마감 없음 / 마감 시각 보임 / 후보가 부족해 마감이 없어짐 (S8) */}
+      {isCollecting && (
+        <div className="text-sm" data-testid="deadline-info">
+          {meeting.candidate_deadline ? (
+            <p>
+              후보 마감: <b>{formatDeadline(meeting.candidate_deadline)}</b>
+              <span className="block text-xs text-gray-500">
+                지나면 후보가 2곳 이상일 때 고르기가 시작돼요.
+              </span>
+            </p>
+          ) : meeting.deadline_dropped ? (
+            <p className="rounded border p-2" data-testid="deadline-dropped">
+              후보가 2곳이 안 돼서 마감이 없어졌어요. 후보를 더 올릴 수 있어요.
+            </p>
+          ) : (
+            <p className="text-gray-500">후보 마감: 없음</p>
+          )}
+        </div>
+      )}
+
       {/* 상태: 랜덤 뽑기 (참가자 누구나, 한 번만) (S10, D10) */}
       {isRandomMethod && isChoosing && (
         <section className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="random-section">
@@ -338,6 +376,17 @@ async function MeetingContent({
       {/* 방식 바꾸기는 연 사람에게만, 후보 받기 단계에서만 보여요 (D5, S10) */}
       {me.is_host && isCollecting && (
         <MethodForm meetingId={meeting.id} currentMethod={meeting.method} />
+      )}
+
+      {me.is_host && isCollecting && (
+        <DeadlineForm
+          // 저장한 값이 바뀌면 입력칸을 새로 그려요.
+          key={`${meeting.candidate_deadline}-${meeting.vote_duration_minutes}`}
+          meetingId={meeting.id}
+          method={meeting.method}
+          deadline={toDeadlineInput(meeting.candidate_deadline)}
+          duration={meeting.vote_duration_minutes}
+        />
       )}
 
       {me.is_host && isCollecting && (

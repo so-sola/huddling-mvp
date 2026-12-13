@@ -3,6 +3,10 @@
 import { useActionState } from "react";
 import { createMeeting, type CreateMeetingState } from "./actions";
 import { DEFAULT_MEETING_METHOD, MEETING_METHODS } from "@/lib/meeting-method";
+import {
+  DEFAULT_VOTE_DURATION_MINUTES,
+  VOTE_DURATION_OPTIONS,
+} from "@/lib/vote-rules";
 
 const initialState: CreateMeetingState = {};
 
@@ -79,6 +83,32 @@ export function MeetingForm() {
           후보를 받는 동안에는 나중에 바꿀 수 있어요.
         </span>
       </fieldset>
+      <label className="flex flex-col gap-1 text-sm">
+        후보 마감 시각 (선택, 한국 시간)
+        <input
+          type="datetime-local"
+          name="deadline"
+          defaultValue={values?.deadline}
+          className="rounded border px-3 py-2"
+        />
+        <span className="text-xs text-gray-500">
+          시각이 지나고 후보가 2곳 이상이면 고르기가 시작돼요. 비우면 직접 시작해요.
+        </span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        마감 때 시작하는 투표 기간 (투표 방식일 때)
+        <select
+          name="durationMinutes"
+          defaultValue={values?.duration ?? DEFAULT_VOTE_DURATION_MINUTES}
+          className="rounded border px-3 py-2"
+        >
+          {VOTE_DURATION_OPTIONS.map((option) => (
+            <option key={option.minutes} value={option.minutes}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <button
         type="submit"
         disabled={pending}

@@ -28,6 +28,10 @@ import {
   settleVoteIfClosed,
 } from "@/lib/meeting-result";
 import { isMeetingMethod } from "@/lib/meeting-method";
+import {
+  applyCandidateDeadline,
+  parseDeadlineInput,
+} from "@/lib/candidate-deadline";
 
 export type JoinState = { error?: string; name?: string };
 
@@ -96,6 +100,10 @@ export async function joinMeeting(
   redirect(`/m/${meetingId}`);
 }
 
+// 후보 마감 시각을 확인할 때 필요한 칸
+const DEADLINE_COLUMNS =
+  "id, host_id, status, method, candidate_deadline, vote_duration_minutes";
+
 export type AddCandidateState = { error?: string; placeText?: string; note?: string };
 
 // 후보 입력 확인 (올리기와 고치기가 같은 규칙을 써요)
@@ -131,7 +139,7 @@ export async function addCandidate(
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status")
+    .select(DEADLINE_COLUMNS)
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -142,6 +150,12 @@ export async function addCandidate(
   const me = await getCurrentParticipant(meeting);
   if (!me) {
     return { error: "먼저 이름을 적고 모임에 들어와 주세요.", ...keep };
+  }
+
+  // 후보를 올릴 때도 마감 시각을 확인해요 (S8). 2곳 미만이면 마감이 없어지고 계속 올려요.
+  if ((await applyCandidateDeadline(db, meeting)) === "started") {
+    refresh();
+    return { error: "후보 마감 시각이 지나 고르기가 시작됐어요.", ...keep };
   }
 
   // 후보 받기 단계에서만 올려요.
@@ -420,7 +434,7 @@ export async function changeMethod(
   const db = createAdminClient();
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status")
+    .select(DEADLINE_COLUMNS)
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -432,6 +446,9 @@ export async function changeMethod(
   if (!me?.is_host) {
     return { error: "모임을 연 사람만 방식을 바꿀 수 있어요." };
   }
+
+  // 마감 시각이 지났으면 먼저 반영해요 (S8).
+  await applyCandidateDeadline(db, meeting);
 
   // 후보 받기 단계에서만 바꿔요.
   const { data: updated, error } = await db
@@ -501,7 +518,7 @@ async function checkCandidateChange(meetingId: string) {
 
   const { data: meeting } = await db
     .from("meetings")
-    .select("id, host_id, status")
+    .select(DEADLINE_COLUMNS)
     .eq("id", meetingId)
     .maybeSingle();
   if (!meeting) {
@@ -513,7 +530,9 @@ async function checkCandidateChange(meetingId: string) {
     return { error: "먼저 이름을 적고 모임에 들어와 주세요." };
   }
 
-  if (meeting.status !== "collecting") {
+  // 마감 시각이 지났으면 고르기가 시작된 것이라 더 못 바꿔요 (S8).
+  const started = (await applyCandidateDeadline(db, meeting)) === "started";
+  if (started || meeting.status !== "collecting") {
     refresh();
     return { error: "후보 받기가 끝나서 고치거나 지울 수 없어요." };
   }
@@ -591,5 +610,71 @@ export async function deleteCandidate(
   }
 
   refresh();
+  return {};
+}
+
+export type DeadlineState = {
+  error?: string;
+  deadline?: string;
+  duration?: number;
+};
+
+// 연 사람이 후보를 받는 동안 마감 시각과 투표 기간을 정하거나 바꿔요 (D7, S8).
+export async function setCandidateDeadline(
+  meetingId: string,
+  _prevState: DeadlineState,
+  formData: FormData,
+): Promise<DeadlineState> {
+  const input = String(formData.get("deadline") ?? "");
+  const rawDuration = formData.get("durationMinutes"); // 랜덤 방식이면 없어요.
+  const duration = rawDuration === null ? undefined : Number(rawDuration);
+  const keep = { deadline: input, duration };
+
+  if (duration !== undefined && !isAllowedVoteDuration(duration)) {
+    return { error: "투표 기간을 다시 골라 주세요.", ...keep };
+  }
+  const deadline = input ? parseDeadlineInput(input) : null;
+  if (input && (!deadline || deadline.getTime() <= Date.now())) {
+    return { error: "후보 마감 시각은 지금보다 뒤로 정해 주세요.", ...keep };
+  }
+
+  const db = createAdminClient();
+  const { data: meeting } = await db
+    .from("meetings")
+    .select(DEADLINE_COLUMNS)
+    .eq("id", meetingId)
+    .maybeSingle();
+  if (!meeting) {
+    return { error: "모임을 찾을 수 없어요.", ...keep };
+  }
+
+  // 권한: 연 사람만 정하고 바꿔요.
+  const me = await getCurrentParticipant(meeting);
+  if (!me?.is_host) {
+    return { error: "모임을 연 사람만 마감 시각을 바꿀 수 있어요.", ...keep };
+  }
+
+  // 이미 지난 마감이 있으면 먼저 반영해요.
+  await applyCandidateDeadline(db, meeting);
+
+  const { data: updated, error } = await db
+    .from("meetings")
+    .update({
+      candidate_deadline: deadline?.toISOString() ?? null,
+      deadline_dropped: false,
+      ...(duration !== undefined && { vote_duration_minutes: duration }),
+    })
+    .eq("id", meetingId)
+    .eq("status", "collecting")
+    .select("id");
+  if (error) {
+    console.error("마감 시각 저장 실패", error);
+    return { error: "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.", ...keep };
+  }
+
+  refresh();
+  if (!updated || updated.length === 0) {
+    return { error: "고르기가 시작돼서 마감 시각을 바꿀 수 없어요." };
+  }
   return {};
 }

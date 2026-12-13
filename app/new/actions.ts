@@ -4,6 +4,11 @@ import { redirect } from "next/navigation";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_MEETING_METHOD, isMeetingMethod } from "@/lib/meeting-method";
+import { parseDeadlineInput } from "@/lib/candidate-deadline";
+import {
+  DEFAULT_VOTE_DURATION_MINUTES,
+  isAllowedVoteDuration,
+} from "@/lib/vote-rules";
 
 // 로그아웃하고 로그인 화면으로 보내요.
 export async function signOut() {
@@ -20,6 +25,8 @@ export type CreateMeetingState = {
     place: string;
     dateMemo: string;
     method: string;
+    deadline: string;
+    duration: string;
   };
 };
 
@@ -41,6 +48,11 @@ export async function createMeeting(
     dateMemo: String(formData.get("dateMemo") ?? "").trim(),
     // 방식을 고르지 않으면 투표예요 (PRD 지킬 것 1).
     method: String(formData.get("method") || DEFAULT_MEETING_METHOD),
+    // 후보 마감 시각(선택)과, 그 시각에 시작하는 투표의 기간 (S8)
+    deadline: String(formData.get("deadline") ?? ""),
+    duration: String(
+      formData.get("durationMinutes") || DEFAULT_VOTE_DURATION_MINUTES,
+    ),
   };
 
   // 입력 확인: 필수 칸 세 개
@@ -69,6 +81,15 @@ export async function createMeeting(
     return { error: "고르는 방식을 다시 골라 주세요.", values };
   }
 
+  const duration = Number(values.duration);
+  if (!isAllowedVoteDuration(duration)) {
+    return { error: "투표 기간을 다시 골라 주세요.", values };
+  }
+  const deadline = values.deadline ? parseDeadlineInput(values.deadline) : null;
+  if (values.deadline && (!deadline || deadline.getTime() <= Date.now())) {
+    return { error: "후보 마감 시각은 지금보다 뒤로 정해 주세요.", values };
+  }
+
   const db = createAdminClient();
 
   // 모임 저장: 방식은 고른 것(기본 투표), 단계는 후보 받기(collecting)로 시작해요.
@@ -81,6 +102,8 @@ export async function createMeeting(
       place: values.place,
       date_memo: values.dateMemo || null,
       method: values.method,
+      candidate_deadline: deadline?.toISOString() ?? null,
+      vote_duration_minutes: duration,
       status: "collecting",
     })
     .select("id")
