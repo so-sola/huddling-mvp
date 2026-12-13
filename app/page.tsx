@@ -1,9 +1,38 @@
+import Link from "next/link";
+
+// 첫 화면이에요 (S0, decisions D16).
+// 로그인 없이 누구나 봐요. "모임 열기"는 /new로 가고, 로그인 전이면 /login으로 넘어가요 (S1).
 export default function Home() {
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <h1 className="text-center text-3xl font-semibold tracking-tight">
-        나만의 MVP, 여기서 시작해요
-      </h1>
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 p-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold" data-testid="home-title">
+          먹을 곳, 다 같이 정해요
+        </h1>
+        <p className="text-sm text-gray-500">
+          한 사람이 후보를 찾고 의견을 묻느라 애쓰지 않아도 돼요. 후보는 모두가
+          나눠 올리고, 투표로 한 곳을 골라요.
+        </p>
+      </div>
+
+      <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+        <li>모임을 열고 링크를 단톡방에 공유해요.</li>
+        <li>각자 가고 싶은 곳을 최대 3곳까지 올려요.</li>
+        <li>투표로 한 곳을 정해요. 동점이면 서비스가 뽑아요.</li>
+      </ol>
+
+      <Link
+        href="/new"
+        className="rounded bg-black px-3 py-2 text-center font-semibold text-white dark:bg-white dark:text-black"
+        data-testid="open-meeting-link"
+      >
+        모임 열기
+      </Link>
+
+      <p className="text-xs text-gray-500">
+        모임을 여는 사람만 이메일로 로그인해요. 모임 링크를 받았다면 그 링크로
+        바로 들어오면 돼요. 가입은 필요 없어요.
+      </p>
     </main>
   );
 }
