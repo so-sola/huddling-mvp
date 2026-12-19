@@ -41,12 +41,12 @@ export function CandidateOwnerActions({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-1">
-      <div className="flex gap-2">
+    <div className="ui-stack">
+      <div className="ui-wrap">
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="rounded border px-3 py-1"
+          className="ui-chip"
           data-testid="candidate-edit"
         >
           고치기
@@ -55,14 +55,14 @@ export function CandidateOwnerActions({
           <button
             type="submit"
             disabled={deleting}
-            className="rounded border px-3 py-1 disabled:opacity-50"
+            className="ui-chip"
             data-testid="candidate-delete"
           >
             {deleting ? "지우는 중…" : "지우기"}
           </button>
         </form>
       </div>
-      {deleteState.error && <p className="text-red-600">{deleteState.error}</p>}
+      {deleteState.error && <p className="ui-error">{deleteState.error}</p>}
     </div>
   );
 }
@@ -93,43 +93,43 @@ function EditForm({
   return (
     <form
       action={formAction}
-      className="mt-2 flex flex-col gap-2 border-t pt-2"
+      className="ui-stack w-full"
       data-testid="candidate-edit-form"
     >
-      <p className="font-semibold">고치는 중</p>
-      <label className="flex flex-col gap-1">
+      <p className="ui-section">고치는 중</p>
+      <label className="ui-label">
         지도 링크나 가게 이름 (필수)
         <textarea
           name="placeText"
           defaultValue={state.placeText ?? placeText}
           maxLength={PLACE_TEXT_MAX_LENGTH}
           rows={2}
-          className="rounded border px-3 py-2"
+          className="ui-input"
         />
       </label>
-      <label className="flex flex-col gap-1">
+      <label className="ui-label">
         조건·한마디 (선택)
         <input
           name="note"
           defaultValue={state.note ?? note}
           maxLength={NOTE_MAX_LENGTH}
-          className="rounded border px-3 py-2"
+          className="ui-input"
         />
       </label>
-      <div className="flex gap-2">
+      <div className="ui-wrap">
         <button
           type="submit"
           disabled={pending}
-          className="rounded bg-black px-3 py-1 text-white disabled:opacity-50 dark:bg-white dark:text-black"
+          className="ui-chip ui-chip-on"
           data-testid="candidate-save"
         >
           {pending ? "저장 중…" : "저장"}
         </button>
-        <button type="button" onClick={onClose} className="rounded border px-3 py-1">
+        <button type="button" onClick={onClose} className="ui-chip">
           취소
         </button>
       </div>
-      {state.error && <p className="text-red-600">{state.error}</p>}
+      {state.error && <p className="ui-error">{state.error}</p>}
     </form>
   );
 }

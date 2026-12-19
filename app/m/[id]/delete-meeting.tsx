@@ -21,7 +21,7 @@ export function DeleteMeeting({ meetingId }: { meetingId: string }) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="self-start text-sm text-red-600 underline"
+        className="ui-danger-link"
         data-testid="delete-meeting-button"
       >
         모임 삭제
@@ -32,18 +32,18 @@ export function DeleteMeeting({ meetingId }: { meetingId: string }) {
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-2 rounded border border-red-600 p-3 text-sm"
+      className="ui-card ui-card-body"
       data-testid="delete-meeting-confirm"
     >
-      <p className="font-semibold">정말 이 모임을 삭제할까요?</p>
-      <p className="text-gray-500">
+      <p className="ui-section">정말 이 모임을 삭제할까요?</p>
+      <p className="ui-sub">
         참가자, 후보, 투표, 결과가 모두 지워지고 되돌릴 수 없어요.
       </p>
-      <div className="flex gap-2">
+      <div className="ui-wrap">
         <button
           type="submit"
           disabled={pending}
-          className="rounded bg-red-600 px-3 py-1 text-white disabled:opacity-50"
+          className="ui-chip ui-danger"
           data-testid="delete-meeting-yes"
         >
           {pending ? "삭제 중…" : "삭제"}
@@ -51,12 +51,12 @@ export function DeleteMeeting({ meetingId }: { meetingId: string }) {
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded border px-3 py-1"
+          className="ui-chip"
         >
           취소
         </button>
       </div>
-      {state.error && <p className="text-red-600">{state.error}</p>}
+      {state.error && <p className="ui-error">{state.error}</p>}
     </form>
   );
 }

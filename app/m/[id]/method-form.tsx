@@ -22,35 +22,39 @@ export function MethodForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-2 rounded border p-3 text-sm"
+      className="ui-card"
       data-testid="method-form"
     >
-      <p className="font-semibold">고르는 방식 바꾸기 (모임을 연 사람만 보여요)</p>
+      <div className="ui-card-head">
+        <span>고르는 방식</span>
+        <span>연 사람만</span>
+      </div>
+      <div className="ui-card-body">
       {MEETING_METHODS.map((method) => (
-        <label key={method.value} className="flex items-start gap-2">
+        <label key={method.value} className="ui-radio">
           <input
             type="radio"
             name="method"
             value={method.value}
             defaultChecked={currentMethod === method.value}
-            className="mt-1"
           />
           <span>
             {method.label}
-            <span className="block text-xs text-gray-500">{method.hint}</span>
+            <span className="ui-caption block">{method.hint}</span>
           </span>
         </label>
       ))}
       <button
         type="submit"
         disabled={pending}
-        className="rounded border px-3 py-2 disabled:opacity-50"
+        className="ui-chip ui-center"
         data-testid="method-save"
       >
         {pending ? "바꾸는 중…" : "방식 저장"}
       </button>
-      <p className="text-xs text-gray-500">고르기를 시작하면 방식을 바꿀 수 없어요.</p>
-      {state.error && <p className="text-red-600">{state.error}</p>}
+      <p className="ui-caption">고르기를 시작하면 방식을 바꿀 수 없어요.</p>
+      {state.error && <p className="ui-error">{state.error}</p>}
+      </div>
     </form>
   );
 }

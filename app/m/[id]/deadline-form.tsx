@@ -26,26 +26,30 @@ export function DeadlineForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-2 rounded border p-3 text-sm"
+      className="ui-card"
       data-testid="deadline-form"
     >
-      <p className="font-semibold">후보 마감 시각 (모임을 연 사람만 보여요)</p>
-      <label className="flex flex-col gap-1">
+      <div className="ui-card-head">
+        <span>후보 마감 시각</span>
+        <span>연 사람만</span>
+      </div>
+      <div className="ui-card-body">
+      <label className="ui-label">
         마감 시각 (한국 시간, 비우면 마감 없음)
         <input
           type="datetime-local"
           name="deadline"
           defaultValue={state.deadline ?? deadline}
-          className="rounded border px-3 py-2"
+          className="ui-input"
         />
       </label>
       {method === "vote" && (
-        <label className="flex flex-col gap-1">
+        <label className="ui-label">
           마감 때 시작하는 투표 기간
           <select
             name="durationMinutes"
             defaultValue={state.duration ?? duration}
-            className="rounded border px-3 py-2"
+            className="ui-input"
           >
             {VOTE_DURATION_OPTIONS.map((option) => (
               <option key={option.minutes} value={option.minutes}>
@@ -58,12 +62,13 @@ export function DeadlineForm({
       <button
         type="submit"
         disabled={pending}
-        className="rounded border px-3 py-2 disabled:opacity-50"
+        className="ui-chip ui-center"
         data-testid="deadline-save"
       >
         {pending ? "저장 중…" : "마감 시각 저장"}
       </button>
-      {state.error && <p className="text-red-600">{state.error}</p>}
+      {state.error && <p className="ui-error">{state.error}</p>}
+      </div>
     </form>
   );
 }

@@ -13,19 +13,19 @@ export function DrawButton({ meetingId }: { meetingId: string }) {
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-1">
+    <form action={formAction} className="ui-bottom">
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+        className="ui-primary"
         data-testid="draw-button"
       >
         {pending ? "뽑는 중…" : "뽑기로 결정하기"}
       </button>
-      <p className="text-xs text-gray-500">
+      <p className="ui-caption text-center">
         누가 눌러도 서버가 한 번만 뽑아요. 다시 뽑기는 없어요.
       </p>
-      {state.error && <p className="text-red-600">{state.error}</p>}
+      {state.error && <p className="ui-error">{state.error}</p>}
     </form>
   );
 }

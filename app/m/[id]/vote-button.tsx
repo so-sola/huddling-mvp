@@ -5,7 +5,7 @@ import { castVote, type CastVoteState } from "./actions";
 
 const initialState: CastVoteState = {};
 
-// 후보 하나에 붙는 투표 버튼이에요. 내가 고른 후보면 "내 선택"으로 보여요.
+// 후보 하나에 붙는 투표 버튼이에요. 내가 고른 후보는 카드 머리띠에 "내 선택"이 보여서 버튼이 없어요.
 export function VoteButton({
   meetingId,
   candidateId,
@@ -23,24 +23,20 @@ export function VoteButton({
   );
 
   if (isMine) {
-    return (
-      <p className="text-sm font-semibold text-blue-600" data-testid="my-vote">
-        ✓ 내 선택
-      </p>
-    );
+    return null;
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-1">
+    <form action={formAction} className="flex shrink-0 flex-col items-end gap-1">
       <button
         type="submit"
         disabled={pending}
-        className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+        className="ui-chip"
         data-testid="vote-button"
       >
-        {pending ? "투표하는 중…" : hasVoted ? "여기로 바꾸기" : "여기에 투표"}
+        {pending ? "투표하는 중…" : hasVoted ? "바꾸기" : "투표"}
       </button>
-      {state.error && <p className="text-xs text-red-600">{state.error}</p>}
+      {state.error && <p className="ui-error">{state.error}</p>}
     </form>
   );
 }

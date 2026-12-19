@@ -9,10 +9,10 @@ import { isVoteClosed } from "@/lib/vote-rules";
 // /my: 연 사람이 내가 연 모임을 다시 찾는 화면이에요 (S3). 로그인한 사람만 들어와요.
 export default function MyMeetingsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">내가 연 모임</h1>
+    <main className="ui-page">
+      <h1 className="ui-title">내가 연 모임</h1>
       {/* 로그인 정보(쿠키)는 요청 때 읽어야 해서 Suspense 안에 둬요. */}
-      <Suspense fallback={<p className="text-sm">불러오는 중…</p>}>
+      <Suspense fallback={<p className="ui-sub">불러오는 중…</p>}>
         <MyMeetingList />
       </Suspense>
     </main>
@@ -20,9 +20,9 @@ export default function MyMeetingsPage() {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  collecting: "후보 받는 중",
+  collecting: "후보 받기",
   choosing: "고르는 중",
-  done: "결과 나옴",
+  done: "결과",
 };
 
 async function MyMeetingList() {
@@ -45,7 +45,7 @@ async function MyMeetingList() {
   if (error) {
     console.error("내 모임 읽기 실패", error);
     return (
-      <p className="text-sm text-red-600">
+      <p className="ui-error">
         모임 목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
       </p>
     );
@@ -70,11 +70,11 @@ async function MyMeetingList() {
     <>
       {/* 상태: 모임 없음 / 목록 */}
       {!meetings || meetings.length === 0 ? (
-        <p className="text-sm text-gray-500" data-testid="no-meetings">
+        <p className="ui-sub" data-testid="no-meetings">
           아직 연 모임이 없어요.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2 text-sm" data-testid="my-meeting-list">
+        <ul className="ui-stack" data-testid="my-meeting-list">
           {meetings.map((meeting) => {
             // 투표 마감이 지났는데 아직 결과가 저장되지 않은 모임은, 열어야 결과가 정해져요.
             const voteClosed =
@@ -87,34 +87,32 @@ async function MyMeetingList() {
 
             return (
               <li key={meeting.id}>
-                <Link
-                  href={`/m/${meeting.id}`}
-                  className="flex flex-col gap-1 rounded border p-3"
-                >
-                  <span className="font-semibold">{meeting.name}</span>
-                  <span className="text-xs text-gray-500">
+                <Link href={`/m/${meeting.id}`} className="ui-card block">
+                  <span className="ui-card-head">
                     {voteClosed
                       ? "투표 마감 · 열어서 결과를 확인해 주세요"
                       : (STATUS_LABEL[meeting.status] ?? meeting.status)}
-                    {` · ${methodLabel(meeting.method)}`}
+                    <span>{methodLabel(meeting.method)}</span>
                   </span>
-                  {place && (
-                    <span className="truncate" data-testid="my-result">
-                      결과: {place}
-                    </span>
-                  )}
+                  <span className="ui-card-body">
+                    <span className="ui-name">{meeting.name}</span>
+                    {place && (
+                      <span className="ui-caption truncate" data-testid="my-result">
+                        결과: {place}
+                      </span>
+                    )}
+                  </span>
                 </Link>
               </li>
             );
           })}
         </ul>
       )}
-      <Link
-        href="/new"
-        className="rounded bg-black px-3 py-2 text-center text-sm font-semibold text-white dark:bg-white dark:text-black"
-      >
-        모임 열기
-      </Link>
+      <div className="ui-bottom">
+        <Link href="/new" className="ui-primary">
+          모임 열기
+        </Link>
+      </div>
     </>
   );
 }
