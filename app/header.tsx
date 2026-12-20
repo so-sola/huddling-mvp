@@ -3,17 +3,26 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { LogoutButton } from "./logout-button";
 
-// 24×24 아이콘: 문으로 들어가는 화살표(로그인) / 문에서 나가는 화살표(로그아웃)
-function Icon({ path }: { path: string }) {
+// 로그인 전: 24×24 유저 선 아이콘이에요.
+function UserIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={path} />
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
     </svg>
   );
 }
 
-const LOGIN_ICON = "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H3";
-const LOGOUT_ICON = "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M17 16l4-4-4-4M21 12H10";
+// 로그인 후: 노란 동그라미 얼굴이에요 (24×24 안에 지름 20px).
+function FaceIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="var(--friend-butter)" />
+      <circle cx="9.5" cy="11" r="0.85" fill="var(--friend-eye)" />
+      <circle cx="14.1" cy="11" r="0.85" fill="var(--friend-eye)" />
+    </svg>
+  );
+}
 
 async function AuthButton() {
   const user = await getCurrentUser();
@@ -21,14 +30,14 @@ async function AuthButton() {
   if (!user) {
     return (
       <Link href="/login" className="ui-gnb-icon" aria-label="로그인" data-testid="header-login">
-        <Icon path={LOGIN_ICON} />
+        <UserIcon />
       </Link>
     );
   }
 
   return (
     <LogoutButton email={user.email}>
-      <Icon path={LOGOUT_ICON} />
+      <FaceIcon />
     </LogoutButton>
   );
 }
