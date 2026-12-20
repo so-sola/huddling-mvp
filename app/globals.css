@@ -93,7 +93,7 @@ body {
 .ui-primary:disabled, .ui-chip:disabled { border-color: var(--muted); background: var(--muted); color: var(--on-primary); }
 
 /* 모임 화면 위쪽 회색 영역. 헤더도 같은 색으로 이어져요. */
-.ui-hero { gap: 8px; margin: calc(-1 * var(--section-gap)) calc(-1 * var(--screen-x)) 0; padding: var(--section-gap) var(--screen-x); background: var(--surface); }
+.ui-hero { gap: 8px; margin: calc(-1 * var(--section-gap)) calc(-1 * var(--screen-x)) 0; padding: 8px var(--screen-x) var(--section-gap); background: var(--surface); }
 .ui-hero .ui-badge.ui-status { background: var(--status); }
 .ui-page:has(.ui-hero) .ui-gnb { background: var(--surface); }
 .ui-profile { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; height: 28px; margin-left: auto; padding: 0 8px 0 4px; border: 1px solid var(--line); border-radius: 9999px; background: var(--background); font-size: 12px; }
