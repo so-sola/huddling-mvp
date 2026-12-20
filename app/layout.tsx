@@ -7,10 +7,27 @@ const FONT_CSS =
 
 // 브라우저 탭과 단톡방 링크 미리보기에 보이는 제목·설명이에요 (D16).
 // 서비스 이름은 moimoi예요.
+const TITLE = "moimoi · 먹을 곳, 다 같이 정해요";
+const DESCRIPTION = "후보는 모두가 나눠 올리고, 투표나 랜덤으로 한 곳을 정해요. 링크를 받은 사람은 가입 없이 참여해요.";
+
 export const metadata: Metadata = {
-  title: "moimoi · 먹을 곳, 다 같이 정해요",
-  description:
-    "후보는 모두가 나눠 올리고, 투표로 한 곳을 골라요. 링크만 공유하면 가입 없이 참여해요.",
+  // 미리보기 이미지 주소를 전체 주소로 만들 때 써요.
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3000",
+  ),
+  title: TITLE,
+  description: DESCRIPTION,
+  // 링크를 단톡방 등에 공유할 때 보여요. 이미지는 app/opengraph-image.png예요.
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    siteName: "moimoi",
+    locale: "ko_KR",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

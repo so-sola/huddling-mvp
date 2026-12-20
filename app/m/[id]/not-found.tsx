@@ -12,8 +12,8 @@ export default function MeetingNotFound() {
       <p className="ui-sub">
         링크가 잘못됐거나 모임을 연 사람이 지웠어요.
       </p>
-      <Link href="/" className="ui-chip ui-center">
-        첫 화면으로
+      <Link href="/home" className="ui-chip ui-center">
+        홈으로
       </Link>
     </main>
   );

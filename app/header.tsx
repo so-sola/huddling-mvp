@@ -42,9 +42,10 @@ async function AuthButton() {
   );
 }
 
-export function Logo() {
+// 서비스 화면에서는 서비스 홈으로, 랜딩에서는 랜딩 맨 위로 가요.
+export function Logo({ href = "/home" }: { href?: string }) {
   return (
-    <Link href="/" className="ui-logo" data-testid="header-logo">
+    <Link href={href} className="ui-logo" data-testid="header-logo">
       moimoi
     </Link>
   );
