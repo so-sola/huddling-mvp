@@ -142,6 +142,8 @@ body:has(.ui-sheet[open], .ui-popup[open]) { overflow: hidden; }
 .ui-input:disabled { color: var(--text-sub); }
 /* 긴 지도 링크처럼 넘치는 글은 입력 중이 아닐 때 …로 줄여요. */
 .ui-input { text-overflow: ellipsis; }
+/* 셀렉트 박스: 브라우저 기본 화살표 대신, 오른쪽에서 12px 안쪽에 같은 모양 화살표를 그려요. */
+select.ui-input { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23222228' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .ui-radio { display: flex; align-items: flex-start; gap: var(--item-gap); font-weight: 500; }
 .ui-radio input { margin-top: 3px; accent-color: var(--primary); }
 .ui-radio-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--item-gap); }
