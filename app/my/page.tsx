@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Header } from "../header";
 import { TabBar } from "../tab-bar";
+import { DeleteMeetingChip } from "./delete-meeting-chip";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { methodLabel } from "@/lib/meeting-method";
@@ -172,8 +173,9 @@ async function MyMeetingList({
       ) : (
         <ul className="ui-list" data-testid="my-meeting-list">
           {shown.map((row) => (
-            <li key={row.id}>
-              <Link href={`/m/${row.id}`} className="ui-list-row">
+            // 삭제 버튼이 링크 안에 들어가지 않게 카드와 링크를 나눠요.
+            <li key={row.id} className="ui-list-row">
+              <Link href={`/m/${row.id}`} className="ui-list-link">
                 <span className="ui-card-text gap-1">
                   <span className="ui-list-title">{row.name}</span>
                   <span className="ui-caption">{row.caption}</span>
@@ -183,10 +185,14 @@ async function MyMeetingList({
                     </span>
                   )}
                 </span>
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9 4l6 6-6 6" />
-                </svg>
+                {/* 끝난 모임은 화살표 자리에 삭제 버튼을 둬요. */}
+                {row.tab !== "closed" && (
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9 4l6 6-6 6" />
+                  </svg>
+                )}
               </Link>
+              {row.tab === "closed" && <DeleteMeetingChip meetingId={row.id} name={row.name} />}
             </li>
           ))}
         </ul>

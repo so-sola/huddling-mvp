@@ -466,8 +466,9 @@ async function MeetingContent({
           </section>
         ))}
 
-      {/* 모임 삭제는 연 사람에게만, 어느 단계에서든 (D5, D14, S13). 후보 받기 때는 "모임 수정" 안에 있어요. */}
-      {me.is_host && !isCollecting && <DeleteMeeting meetingId={meeting.id} />}
+      {/* 모임 삭제는 연 사람에게만, 어느 단계에서든 (D5, D14, S13). 후보 받기 때는 "모임 수정" 안에,
+          결과가 정해진 뒤에는 "내 모임"의 마감 탭에 있어요. */}
+      {me.is_host && !isCollecting && !(isDone && resultCandidate) && <DeleteMeeting meetingId={meeting.id} />}
 
       {/* 결과 화면의 연 사람 주 버튼 */}
       {me.is_host && isDone && <CopyLinkButton primary label="결과 링크 복사" />}

@@ -179,6 +179,7 @@ body:has(.ui-sheet[open], .ui-popup[open]) { overflow: hidden; }
 .ui-segment[aria-current="page"] { border-bottom-color: var(--primary); color: var(--foreground); font-weight: 700; }
 .ui-list { display: flex; flex-direction: column; gap: var(--item-gap); }
 .ui-list-row { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: var(--card-radius); background: var(--surface); }
+.ui-list-link { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
 .ui-list-row svg { flex-shrink: 0; color: var(--text-sub); }
 .ui-list-title { width: 100%; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 

@@ -8,7 +8,7 @@ import {
   type EditCandidateState,
 } from "./actions";
 import { PlaceFields } from "./place-fields";
-import { splitPlace } from "@/lib/candidate-place";
+import { NO_NAME_LABEL, splitPlace } from "@/lib/candidate-place";
 import { NOTE_MAX_LENGTH } from "@/lib/candidate-rules";
 
 // 내 후보의 "수정·삭제"예요. 상태: 버튼 / 고치는 중 (S6)
@@ -53,7 +53,14 @@ export function CandidateOwnerActions({
         >
           수정
         </button>
-        <form action={deleteAction}>
+        {/* 삭제는 되돌릴 수 없어서 한 번 더 물어봐요. */}
+        <form
+          action={deleteAction}
+          onSubmit={(event) => {
+            const name = splitPlace(placeText).name || NO_NAME_LABEL;
+            if (!window.confirm(`"${name}" 후보를 삭제할까요?\n되돌릴 수 없어요.`)) event.preventDefault();
+          }}
+        >
           <button
             type="submit"
             disabled={deleting}
