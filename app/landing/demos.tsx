@@ -28,6 +28,20 @@ const LINK = "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3
 const COPY = "M9 9h11v11H9zM5 15V6a2 2 0 0 1 2-2h9";
 const CHECK = "M5 12l5 5 9-10";
 
+// 화면 한 장이에요. 여러 장을 겹쳐 두고 켜진 것만 서서히 보여 줘요.
+function Layer({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return <div className={on ? "lp-layer lp-on" : "lp-layer"}>{children}</div>;
+}
+
+// 새로 생기는 것은 높이가 자라면서 나타나서, 아래 것들이 부드럽게 밀려요.
+function Grow({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return (
+    <div className={on ? "lp-grow lp-on" : "lp-grow"}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 function Gnb({ back }: { back?: boolean }) {
   return (
     <div className="ui-gnb">
@@ -84,9 +98,9 @@ const OPEN_STEPS = [800, 900, 300, 1100, 300, 1600];
 export function OpenDemo() {
   return (
     <Phone durations={OPEN_STEPS} still={5}>
-      {(step) =>
-        step <= 2 ? (
-          <div key="form" className="lp-scene">
+      {(step) => (
+        <>
+          <Layer on={step <= 2}>
             <Gnb />
             <div className="ui-title">모임 열기</div>
             <div className="flex flex-col gap-3">
@@ -102,23 +116,23 @@ export function OpenDemo() {
               </div>
               <span className={step === 2 ? "ui-primary lp-press" : "ui-primary"}>모임 만들기</span>
             </div>
-          </div>
-        ) : (
-          <div key="meeting" className="lp-scene">
+          </Layer>
+          <Layer on={step >= 3}>
             <Gnb back />
             <Hero badge="후보 받기" name="점심 고르기" me="솔아" link lines={["강남역 근처 · 1명 · 투표", "후보 마감: 없음"]} />
             <div className="ui-section">현재 후보 0곳</div>
             <div className="ui-add-card">+ 후보 올리기 (0/3)</div>
-            <div className="lp-dim" />
-            <div className="lp-popup lp-in">
-              <div className="ui-title">모임이 생성되었어요</div>
-              <p className="ui-sub">링크를 공유해 보세요</p>
-              <span className={step === 4 ? "ui-icon-button lp-press" : "ui-icon-button"}><Icon d={COPY} /></span>
-            </div>
-            {step === 5 && <div className="lp-toast lp-in"><span>참여 링크가 복사되었어요</span></div>}
+          </Layer>
+          {/* 딤, 팝업, 토스트는 화면 위에 따로 얹어서 제자리에서 나타나요 */}
+          <div className={step >= 3 ? "lp-dim lp-on" : "lp-dim"} />
+          <div className={step >= 3 ? "lp-popup lp-on" : "lp-popup"}>
+            <div className="ui-title">모임이 생성되었어요</div>
+            <p className="ui-sub">링크를 공유해 보세요</p>
+            <span className={step === 4 ? "ui-icon-button lp-press" : "ui-icon-button"}><Icon d={COPY} /></span>
           </div>
-        )
-      }
+          <div className={step === 5 ? "lp-toast lp-on" : "lp-toast"}><span>참여 링크가 복사되었어요</span></div>
+        </>
+      )}
     </Phone>
   );
 }
@@ -141,21 +155,19 @@ export function AddDemo() {
   return (
     <Phone durations={ADD_STEPS} still={3}>
       {(step) => (
-        <div className="lp-scene">
+        <Layer on>
           <Gnb />
           <Hero badge="후보 받기" name="점심 고르기" me="지우" lines={[]} />
           <div className="ui-stack">
             <div className="ui-section">현재 후보 {step === 3 ? 2 : 1}곳</div>
             <Candidate name="강남 국밥집" sub="솔아 PICK" />
-            {step === 3 && (
-              <div className="lp-in"><Candidate name="성수 쌀국수" sub="지우 PICK" /></div>
-            )}
+            <Grow on={step === 3}><Candidate name="성수 쌀국수" sub="지우 PICK" /></Grow>
           </div>
           <div className="ui-stack">
             <Field label="가게 이름 *" value={step === 1 || step === 2 ? "성수 쌀국수" : ""} placeholder="강남 국밥집" />
             <span className={step === 2 ? "ui-primary lp-press" : "ui-primary"}>후보 올리기</span>
           </div>
-        </div>
+        </Layer>
       )}
     </Phone>
   );
@@ -173,20 +185,20 @@ const VOTE_LIST = [
 export function VoteDemo() {
   return (
     <Phone durations={VOTE_STEPS} still={3}>
-      {(step) =>
-        step <= 2 ? (
-          <div key="vote" className="lp-scene">
+      {(step) => (
+        <>
+          <Layer on={step <= 2}>
             <Gnb />
             <Hero badge="투표 중" name="금요일 저녁" me="솔아" lines={["홍대 · 4명 · 투표", "투표 마감까지 3시간 남았어요"]} />
             <div className="ui-stack">
               <div className="ui-section">후보 3곳</div>
               {VOTE_LIST.map((item, index) => {
-                const picked = index === 0 && step === 2;
+                const picked = index === 0 && step >= 2;
                 const votes = item.votes + (picked ? 1 : 0);
                 return (
                   <div key={item.name} className={picked ? "ui-pick ui-mine" : "ui-pick"}>
                     <div className="ui-pick-text">
-                      {picked && <span className="ui-badge lp-in">현재 1등</span>}
+                      {index === 0 && <Grow on={picked}><span className="ui-badge">현재 1등</span></Grow>}
                       <p className="ui-name">{item.name}</p>
                       <p className="ui-caption">{item.sub}</p>
                     </div>
@@ -198,9 +210,8 @@ export function VoteDemo() {
                 );
               })}
             </div>
-          </div>
-        ) : (
-          <div key="result" className="lp-scene">
+          </Layer>
+          <Layer on={step === 3}>
             <Gnb />
             <div className="ui-head mt-6">
               <span className="ui-badge ui-status">결과</span>
@@ -215,9 +226,9 @@ export function VoteDemo() {
               </div>
               <span className="ui-map-button">지도 보기</span>
             </div>
-          </div>
-        )
-      }
+          </Layer>
+        </>
+      )}
     </Phone>
   );
 }

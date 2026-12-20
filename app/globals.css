@@ -193,17 +193,32 @@ body:has(.ui-sheet[open], .ui-popup[open]) { overflow: hidden; }
 .lp-phone::after { right: -6px; top: calc(220px * var(--s)); height: calc(100px * var(--s)); }
 .lp-screen { position: relative; overflow: hidden; width: calc(390px * var(--s)); height: calc(844px * 2 / 3 * var(--s)); border-radius: var(--r) var(--r) 0 0; background: var(--background); }
 .lp-app { position: absolute; top: 0; left: 0; width: 390px; height: 844px; margin: 0; padding-top: calc(var(--section-gap) + 47px); transform: scale(var(--s)); transform-origin: top left; text-align: left; }
-.lp-status { position: absolute; z-index: 11; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; height: 47px; padding: 0 32px; background: var(--background); font-size: 16px; font-weight: 700; }
-.lp-app:has(.ui-hero) .lp-status { background: var(--surface); }
+.lp-status { position: absolute; z-index: 11; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; height: 47px; padding: 0 32px; font-size: 16px; font-weight: 700; }
 .lp-island { position: absolute; z-index: 30; top: calc(11px * var(--s)); left: 50%; width: calc(120px * var(--s)); height: calc(35px * var(--s)); border-radius: 9999px; background: #000; transform: translateX(-50%); }
 .lp-island::after { content: ""; position: absolute; top: 50%; right: calc(12px * var(--s)); width: calc(11px * var(--s)); height: calc(11px * var(--s)); border-radius: 9999px; background: #15182a; transform: translateY(-50%); }
 .lp-status-icons { display: flex; align-items: center; gap: 6px; }
-.lp-scene { display: flex; flex-direction: column; gap: 18px; animation: lp-in 0.3s ease-out; }
+/* 화면 여러 장을 겹쳐 두고 켜진 장만 서서히 보여 줘요. 위 47px은 상태 표시줄 자리예요. */
+.lp-layer { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 18px; padding: calc(var(--section-gap) + 47px) var(--screen-x) var(--section-gap); background: var(--background); opacity: 0; transition: opacity 0.35s ease; }
+.lp-layer.lp-on { opacity: 1; }
+.lp-layer:has(.ui-hero)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 47px; background: var(--surface); }
+.lp-app.ui-page .lp-layer .ui-gnb { background: transparent; }
+.lp-app.ui-page .lp-layer:has(.ui-hero) .ui-gnb { background: var(--surface); }
+/* 새로 생기는 카드와 배지: 높이가 0에서 자라요. 닫혀 있을 때는 위 간격도 없애요. */
+.lp-grow { display: grid; grid-template-rows: 0fr; margin-top: -8px; opacity: 0; transition: grid-template-rows 0.35s ease, margin 0.35s ease, opacity 0.35s ease; }
+.lp-grow > div { min-height: 0; overflow: hidden; }
+.lp-grow.lp-on { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+.ui-pick-text > .lp-grow { margin-top: 0; margin-bottom: -4px; }
+.ui-pick-text > .lp-grow.lp-on { margin-bottom: 0; }
+/* 누름, 선택 색이 뚝 끊기지 않게 */
+.lp-app .ui-primary, .lp-app .ui-icon-button, .lp-app .ui-check, .lp-app .ui-link-icon, .lp-app .ui-pick { transition: transform 0.2s ease, background-color 0.3s ease, color 0.3s ease; }
 .lp-radio { width: 14px; height: 14px; margin-top: 3px; border: 1px solid var(--muted); border-radius: 9999px; }
 .lp-radio-on { border: 4px solid var(--primary); }
-.lp-dim { position: absolute; z-index: 20; inset: 0; background: rgb(34 34 40 / 0.4); }
-.lp-popup { position: absolute; z-index: 21; top: 210px; left: 20px; right: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 20px 24px; border-radius: 20px; background: var(--background); text-align: center; }
-.lp-toast { position: absolute; z-index: 22; top: 490px; left: 0; right: 0; display: flex; justify-content: center; }
+.lp-dim { position: absolute; z-index: 20; inset: 0; background: rgb(34 34 40 / 0.4); opacity: 0; transition: opacity 0.35s ease; }
+.lp-dim.lp-on { opacity: 1; transition-delay: 0.2s; }
+.lp-popup { position: absolute; z-index: 21; top: 210px; left: 20px; right: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 20px 24px; border-radius: 20px; background: var(--background); text-align: center; opacity: 0; transform: translateY(16px) scale(0.96); transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lp-popup.lp-on { opacity: 1; transform: none; transition-delay: 0.3s; }
+.lp-toast { position: absolute; z-index: 22; top: 490px; left: 0; right: 0; display: flex; justify-content: center; opacity: 0; transform: translateY(12px); transition: opacity 0.3s ease, transform 0.3s ease; }
+.lp-toast.lp-on { opacity: 1; transform: none; }
 .lp-toast span { padding: 12px 16px; border-radius: 9999px; background: var(--primary); color: var(--on-primary); font-size: 14px; }
 /* 아주 좁은 휴대폰(360px 미만)에서는 목업이 좌우 여백 안에 들어가게 더 줄여요. */
 @media (max-width: 359px) {
