@@ -129,5 +129,5 @@ export async function createMeeting(
   }
 
   // redirect는 try 밖에서 불러야 해요.
-  redirect(`/m/${meeting.id}`);
+  redirect(`/m/${meeting.id}?created=1`); // 만든 직후에는 링크 공유 팝업을 보여 줘요
 }

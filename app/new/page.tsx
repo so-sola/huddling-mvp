@@ -1,19 +1,23 @@
+import { Header } from "../header";
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
-import { signOut } from "./actions";
 import { MeetingForm } from "./meeting-form";
+import { TabBar } from "../tab-bar";
 
 // /new: 모임 만들기 화면이에요. 로그인한 사람만 들어와요.
 export default function NewMeetingPage() {
   return (
-    <main className="ui-page">
+    <main className="ui-page ui-has-tabs">
+      <Header />
       <h1 className="ui-title">모임 열기</h1>
       {/* 로그인 정보(쿠키)는 요청 때 읽어야 해서 Suspense 안에 둬요. */}
       <Suspense fallback={<p className="ui-sub">불러오는 중…</p>}>
         <SignedInContent />
       </Suspense>
+      <div className="ui-tabdock">
+        <TabBar current="/new" />
+      </div>
     </main>
   );
 }
@@ -26,23 +30,5 @@ async function SignedInContent() {
     redirect("/login");
   }
 
-  return (
-    <>
-      <MeetingForm />
-      {/* 연 모임 다시 찾기 (S3) */}
-      <Link href="/my" className="ui-chip ui-center" data-testid="my-meetings-link">
-        내가 연 모임 보기
-      </Link>
-      <div className="ui-row">
-        <p className="ui-caption">
-          로그인: <b data-testid="user-email">{user.email}</b>
-        </p>
-        <form action={signOut}>
-          <button type="submit" className="ui-chip">
-            로그아웃
-          </button>
-        </form>
-      </div>
-    </>
-  );
+  return <MeetingForm />;
 }

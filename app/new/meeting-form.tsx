@@ -21,17 +21,17 @@ export function MeetingForm() {
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <label className="ui-label">
-        모임 이름 (필수)
+        모임 이름 *
         <input
           name="name"
           defaultValue={values?.name}
           maxLength={50}
-          placeholder="금요일 저녁"
+          placeholder="모임모임"
           className="ui-input"
         />
       </label>
       <label className="ui-label">
-        내 이름 (필수, 모임 안에서 보이는 이름)
+        내 이름 *
         <input
           name="hostName"
           defaultValue={values?.hostName}
@@ -41,7 +41,7 @@ export function MeetingForm() {
         />
       </label>
       <label className="ui-label">
-        장소 (필수)
+        장소 *
         <input
           name="place"
           defaultValue={values?.place}
@@ -51,7 +51,7 @@ export function MeetingForm() {
         />
       </label>
       <label className="ui-label">
-        만나는 날짜 메모 (선택)
+        만나는 날짜 메모
         <input
           name="dateMemo"
           defaultValue={values?.dateMemo}
@@ -60,30 +60,27 @@ export function MeetingForm() {
           className="ui-input"
         />
       </label>
-      <fieldset className="ui-stack">
-        <legend className="ui-section mb-2">고르는 방식 (선택, 안 고르면 투표)</legend>
-        {MEETING_METHODS.map((method) => (
-          <label key={method.value} className="ui-radio">
-            <input
-              type="radio"
-              name="method"
-              value={method.value}
-              defaultChecked={
-                (values?.method ?? DEFAULT_MEETING_METHOD) === method.value
-              }
-            />
-            <span>
+      <fieldset>
+        <legend className="ui-name">고르는 방식</legend>
+        <div className="ui-radio-row mt-2 py-2">
+          {MEETING_METHODS.map((method) => (
+            <label key={method.value} className="ui-radio">
+              <input
+                type="radio"
+                name="method"
+                value={method.value}
+                defaultChecked={
+                  (values?.method ?? DEFAULT_MEETING_METHOD) === method.value
+                }
+              />
               {method.label}
-              <span className="ui-caption block">{method.hint}</span>
-            </span>
-          </label>
-        ))}
-        <span className="ui-caption">
-          후보를 받는 동안에는 나중에 바꿀 수 있어요.
-        </span>
+            </label>
+          ))}
+        </div>
+        <p className="ui-caption mt-2">후보를 받는 동안에는 나중에 바꿀 수 있어요.</p>
       </fieldset>
       <label className="ui-label">
-        후보 마감 시각 (선택, 한국 시간)
+        후보는 언제까지 받을까요?
         <input
           type="datetime-local"
           name="deadline"
@@ -91,11 +88,11 @@ export function MeetingForm() {
           className="ui-input"
         />
         <span className="ui-caption">
-          시각이 지나고 후보가 2곳 이상이면 고르기가 시작돼요. 비우면 직접 시작해요.
+          후보가 2곳 이상이면 이때 투표나 뽑기로 넘어가요.
         </span>
       </label>
       <label className="ui-label">
-        마감 때 시작하는 투표 기간 (투표 방식일 때)
+        투표는 언제 마감할까요?
         <select
           name="durationMinutes"
           defaultValue={values?.duration ?? DEFAULT_VOTE_DURATION_MINUTES}
@@ -103,7 +100,7 @@ export function MeetingForm() {
         >
           {VOTE_DURATION_OPTIONS.map((option) => (
             <option key={option.minutes} value={option.minutes}>
-              {option.label}
+              시작하고 {option.label} 뒤
             </option>
           ))}
         </select>

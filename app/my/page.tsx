@@ -1,31 +1,46 @@
+import { NO_NAME_LABEL, splitPlace } from "@/lib/candidate-place";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Header } from "../header";
+import { TabBar } from "../tab-bar";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { methodLabel } from "@/lib/meeting-method";
-import { isVoteClosed } from "@/lib/vote-rules";
+import { formatDeadline, isVoteClosed } from "@/lib/vote-rules";
 
 // /my: 연 사람이 내가 연 모임을 다시 찾는 화면이에요 (S3). 로그인한 사람만 들어와요.
-export default function MyMeetingsPage() {
+export default function MyMeetingsPage({ searchParams }: PageProps<"/my">) {
   return (
-    <main className="ui-page">
+    <main className="ui-page ui-has-tabs">
+      <Header />
       <h1 className="ui-title">내가 연 모임</h1>
-      {/* 로그인 정보(쿠키)는 요청 때 읽어야 해서 Suspense 안에 둬요. */}
+      {/* 로그인 정보(쿠키)와 주소의 ?tab= 값은 요청 때 읽어야 해서 Suspense 안에 둬요. */}
       <Suspense fallback={<p className="ui-sub">불러오는 중…</p>}>
-        <MyMeetingList />
+        <MyMeetingList searchParams={searchParams} />
       </Suspense>
+      <div className="ui-tabdock">
+        <TabBar current="/my" />
+      </div>
     </main>
   );
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  collecting: "후보 받기",
-  choosing: "고르는 중",
-  done: "결과",
-};
+// 상태 탭은 3개예요. 랜덤 모임의 "뽑기 전"은 "투표 중"에, 투표 시간이 끝난 모임은 "마감"에 넣어요.
+const TABS = [
+  { key: "before", label: "투표 전" },
+  { key: "voting", label: "투표 중" },
+  { key: "closed", label: "마감" },
+] as const;
 
-async function MyMeetingList() {
+type TabKey = (typeof TABS)[number]["key"];
+
+async function MyMeetingList({
+  searchParams,
+}: {
+  searchParams: PageProps<"/my">["searchParams"];
+}) {
+  const { tab } = await searchParams;
   const user = await getCurrentUser();
 
   // proxy.ts가 먼저 막지만, 한 번 더 확인해요.
@@ -38,7 +53,7 @@ async function MyMeetingList() {
   // 권한: 내 계정으로 연 모임만 읽어요. 최신순이에요.
   const { data: meetings, error } = await db
     .from("meetings")
-    .select("id, name, status, method, vote_ends_at, result_candidate_id")
+    .select("id, name, place, status, method, vote_ends_at, result_candidate_id")
     .eq("host_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -51,68 +66,131 @@ async function MyMeetingList() {
     );
   }
 
-  // 결과가 정해진 모임은 가게 이름(또는 링크)을 함께 보여 줘요.
-  const resultIds = (meetings ?? [])
-    .map((meeting) => meeting.result_candidate_id)
-    .filter((id): id is string => Boolean(id));
-  const resultPlace = new Map<string, string>();
-  if (resultIds.length > 0) {
-    const { data: candidates } = await db
-      .from("candidates")
-      .select("id, place_text")
-      .in("id", resultIds);
-    for (const candidate of candidates ?? []) {
-      resultPlace.set(candidate.id, candidate.place_text);
-    }
+  // 상태: 모임 없음
+  if (!meetings || meetings.length === 0) {
+    return (
+      <p className="ui-sub" data-testid="no-meetings">
+        아직 연 모임이 없어요. 아래 &quot;모임 열기&quot;로 시작해 주세요.
+      </p>
+    );
   }
+
+  // 설명 줄에 보여 줄 후보 수, 투표한 사람 수, 결과 가게 이름을 읽어요.
+  // 누가 어디에 냈는지는 화면으로 보내지 않아요 (D8).
+  const ids = meetings.map((meeting) => meeting.id);
+  const [{ data: candidates }, { data: votes }] = await Promise.all([
+    db.from("candidates").select("id, meeting_id, place_text").in("meeting_id", ids),
+    db.from("votes").select("meeting_id").in("meeting_id", ids),
+  ]);
+  const countBy = (rows: { meeting_id: string }[] | null) => {
+    const counts = new Map<string, number>();
+    for (const row of rows ?? []) {
+      counts.set(row.meeting_id, (counts.get(row.meeting_id) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const candidateCount = countBy(candidates);
+  const voteCount = countBy(votes);
+  const placeById = new Map(
+    (candidates ?? []).map((candidate) => [candidate.id, splitPlace(candidate.place_text).name || NO_NAME_LABEL]),
+  );
+
+  const rows = meetings.map((meeting) => {
+    const method = methodLabel(meeting.method);
+    const base = { id: meeting.id, name: meeting.name };
+
+    if (meeting.status === "collecting") {
+      return {
+        ...base,
+        tab: "before" as TabKey,
+        caption: `${meeting.place} · ${method} · 후보 ${candidateCount.get(meeting.id) ?? 0}곳`,
+        result: null,
+      };
+    }
+
+    // 투표 마감이 지났는데 아직 결과가 저장되지 않은 모임은, 열어야 결과가 정해져요.
+    const voteClosed =
+      meeting.status === "choosing" &&
+      meeting.method === "vote" &&
+      isVoteClosed(meeting.vote_ends_at);
+
+    if (meeting.status === "choosing" && !voteClosed) {
+      const progress =
+        meeting.method === "vote"
+          ? `${voteCount.get(meeting.id) ?? 0}명 투표`
+          : "뽑기 전";
+      const until = meeting.vote_ends_at
+        ? `${formatDeadline(meeting.vote_ends_at)} 마감`
+        : `${meeting.place} · ${method}`;
+      return {
+        ...base,
+        tab: "voting" as TabKey,
+        caption: `${until} · ${progress}`,
+        result: null,
+      };
+    }
+
+    const result = meeting.result_candidate_id
+      ? (placeById.get(meeting.result_candidate_id) ?? null)
+      : null;
+    return {
+      ...base,
+      tab: "closed" as TabKey,
+      caption: voteClosed ? "열어서 결과를 확인해 주세요" : `${meeting.place} · ${method}`,
+      result,
+    };
+  });
+
+  // 주소에 탭이 없으면 투표 중을 먼저, 비어 있으면 모임이 있는 첫 탭을 보여 줘요.
+  const has = (key: TabKey) => rows.some((row) => row.tab === key);
+  const current: TabKey =
+    TABS.find((item) => item.key === tab)?.key ??
+    (has("voting") ? "voting" : (TABS.find((item) => has(item.key))?.key ?? "before"));
+  const shown = rows.filter((row) => row.tab === current);
 
   return (
     <>
-      {/* 상태: 모임 없음 / 목록 */}
-      {!meetings || meetings.length === 0 ? (
-        <p className="ui-sub" data-testid="no-meetings">
-          아직 연 모임이 없어요.
+      <nav aria-label="모임 상태" className="ui-segments">
+        {TABS.map((item) => (
+          <Link
+            key={item.key}
+            href={`/my?tab=${item.key}`}
+            replace
+            scroll={false}
+            aria-current={item.key === current ? "page" : undefined}
+            className="ui-segment"
+          >
+            {item.label} {rows.filter((row) => row.tab === item.key).length}
+          </Link>
+        ))}
+      </nav>
+
+      {shown.length === 0 ? (
+        <p className="ui-sub" data-testid="empty-tab">
+          {TABS.find((item) => item.key === current)?.label}인 모임이 없어요.
         </p>
       ) : (
-        <ul className="ui-stack" data-testid="my-meeting-list">
-          {meetings.map((meeting) => {
-            // 투표 마감이 지났는데 아직 결과가 저장되지 않은 모임은, 열어야 결과가 정해져요.
-            const voteClosed =
-              meeting.status === "choosing" &&
-              meeting.method === "vote" &&
-              isVoteClosed(meeting.vote_ends_at);
-            const place = meeting.result_candidate_id
-              ? resultPlace.get(meeting.result_candidate_id)
-              : undefined;
-
-            return (
-              <li key={meeting.id}>
-                <Link href={`/m/${meeting.id}`} className="ui-card block">
-                  <span className="ui-card-head">
-                    {voteClosed
-                      ? "투표 마감 · 열어서 결과를 확인해 주세요"
-                      : (STATUS_LABEL[meeting.status] ?? meeting.status)}
-                    <span>{methodLabel(meeting.method)}</span>
-                  </span>
-                  <span className="ui-card-body">
-                    <span className="ui-name">{meeting.name}</span>
-                    {place && (
-                      <span className="ui-caption truncate" data-testid="my-result">
-                        결과: {place}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="ui-list" data-testid="my-meeting-list">
+          {shown.map((row) => (
+            <li key={row.id}>
+              <Link href={`/m/${row.id}`} className="ui-list-row">
+                <span className="ui-card-text gap-1">
+                  <span className="ui-list-title">{row.name}</span>
+                  <span className="ui-caption">{row.caption}</span>
+                  {row.result && (
+                    <span className="ui-caption w-full truncate" data-testid="my-result">
+                      결과: {row.result}
+                    </span>
+                  )}
+                </span>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 4l6 6-6 6" />
+                </svg>
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
-      <div className="ui-bottom">
-        <Link href="/new" className="ui-primary">
-          모임 열기
-        </Link>
-      </div>
     </>
   );
 }

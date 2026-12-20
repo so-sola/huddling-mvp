@@ -7,9 +7,11 @@ import {
   type DeleteCandidateState,
   type EditCandidateState,
 } from "./actions";
-import { NOTE_MAX_LENGTH, PLACE_TEXT_MAX_LENGTH } from "@/lib/candidate-rules";
+import { PlaceFields } from "./place-fields";
+import { splitPlace } from "@/lib/candidate-place";
+import { NOTE_MAX_LENGTH } from "@/lib/candidate-rules";
 
-// 내 후보의 "고치기·지우기"예요. 상태: 버튼 / 고치는 중 (S6)
+// 내 후보의 "수정·삭제"예요. 상태: 버튼 / 고치는 중 (S6)
 export function CandidateOwnerActions({
   meetingId,
   candidateId,
@@ -46,19 +48,19 @@ export function CandidateOwnerActions({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="ui-chip"
+          className="ui-chip ui-chip-sm"
           data-testid="candidate-edit"
         >
-          고치기
+          수정
         </button>
         <form action={deleteAction}>
           <button
             type="submit"
             disabled={deleting}
-            className="ui-chip"
+            className="ui-chip ui-chip-sm"
             data-testid="candidate-delete"
           >
-            {deleting ? "지우는 중…" : "지우기"}
+            {deleting ? "삭제 중…" : "삭제"}
           </button>
         </form>
       </div>
@@ -96,19 +98,13 @@ function EditForm({
       className="ui-stack w-full"
       data-testid="candidate-edit-form"
     >
-      <p className="ui-section">고치는 중</p>
+      <p className="ui-section">수정 중</p>
+      <PlaceFields
+        name={state.placeName ?? splitPlace(placeText).name}
+        link={state.mapLink ?? splitPlace(placeText).url}
+      />
       <label className="ui-label">
-        지도 링크나 가게 이름 (필수)
-        <textarea
-          name="placeText"
-          defaultValue={state.placeText ?? placeText}
-          maxLength={PLACE_TEXT_MAX_LENGTH}
-          rows={2}
-          className="ui-input"
-        />
-      </label>
-      <label className="ui-label">
-        조건·한마디 (선택)
+        조건·한마디
         <input
           name="note"
           defaultValue={state.note ?? note}

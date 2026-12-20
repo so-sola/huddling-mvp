@@ -15,13 +15,13 @@ export function CloseVoteButton({ meetingId }: { meetingId: string }) {
   return (
     <form
       action={formAction}
-      className="flex flex-col items-center gap-1 text-center"
+      className="ui-bottom items-center text-center"
       data-testid="close-vote-form"
     >
       <button
         type="submit"
         disabled={pending}
-        className="ui-chip"
+        className="ui-ghost"
         data-testid="close-vote-button"
       >
         {pending ? "마감하는 중…" : "먼저 마감"}

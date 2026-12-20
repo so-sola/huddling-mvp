@@ -15,8 +15,8 @@ import {
 import {
   MAX_CANDIDATES_PER_PERSON,
   NOTE_MAX_LENGTH,
-  PLACE_TEXT_MAX_LENGTH,
 } from "@/lib/candidate-rules";
+import { readPlace } from "@/lib/candidate-place";
 import {
   DEFAULT_VOTE_DURATION_MINUTES,
   MIN_CANDIDATES_TO_CHOOSE,
@@ -105,20 +105,11 @@ export async function joinMeeting(
 const DEADLINE_COLUMNS =
   "id, host_id, status, method, candidate_deadline, vote_duration_minutes";
 
-export type AddCandidateState = { error?: string; placeText?: string; note?: string };
+export type AddCandidateState = { error?: string; placeName?: string; mapLink?: string; note?: string };
 
 // 후보 입력 확인 (올리기와 고치기가 같은 규칙을 써요)
-function checkCandidateInput(placeText: string, note: string) {
-  if (!placeText) {
-    return "지도 링크나 가게 이름을 적어 주세요.";
-  }
-  if (placeText.length > PLACE_TEXT_MAX_LENGTH) {
-    return `지도 링크나 가게 이름은 ${PLACE_TEXT_MAX_LENGTH}자까지 적을 수 있어요.`;
-  }
-  if (note.length > NOTE_MAX_LENGTH) {
-    return `조건·한마디는 ${NOTE_MAX_LENGTH}자까지 적을 수 있어요.`;
-  }
-  return null;
+function checkNote(note: string) {
+  return note.length > NOTE_MAX_LENGTH ? `조건·한마디는 ${NOTE_MAX_LENGTH}자까지 적을 수 있어요.` : null;
 }
 
 // 참가자가 후보를 올려요. 모임을 연 사람의 승인은 필요 없어요 (PRD 지킬 것 2).
@@ -127,13 +118,15 @@ export async function addCandidate(
   _prevState: AddCandidateState,
   formData: FormData,
 ): Promise<AddCandidateState> {
-  const placeText = String(formData.get("placeText") ?? "").trim();
+  const placeName = String(formData.get("placeName") ?? "").trim();
+  const mapLink = String(formData.get("mapLink") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim();
-  const keep = { placeText, note };
+  const keep = { placeName, mapLink, note };
 
-  const invalid = checkCandidateInput(placeText, note);
-  if (invalid) {
-    return { error: invalid, ...keep };
+  const place = readPlace(placeName, mapLink);
+  const invalid = place.error ?? checkNote(note);
+  if (invalid || !place.text) {
+    return { error: invalid ?? "가게 이름을 적어 주세요.", ...keep };
   }
 
   const db = createAdminClient();
@@ -180,7 +173,7 @@ export async function addCandidate(
   const { error } = await db.from("candidates").insert({
     meeting_id: meetingId,
     participant_id: me.id,
-    place_text: placeText,
+    place_text: place.text,
     note: note || null,
   });
   if (error) {
@@ -508,7 +501,8 @@ export async function drawRandom(meetingId: string): Promise<DrawRandomState> {
 export type EditCandidateState = {
   error?: string;
   saved?: boolean;
-  placeText?: string;
+  placeName?: string;
+  mapLink?: string;
   note?: string;
 };
 
@@ -548,13 +542,15 @@ export async function updateCandidate(
   _prevState: EditCandidateState,
   formData: FormData,
 ): Promise<EditCandidateState> {
-  const placeText = String(formData.get("placeText") ?? "").trim();
+  const placeName = String(formData.get("placeName") ?? "").trim();
+  const mapLink = String(formData.get("mapLink") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim();
-  const keep = { placeText, note };
+  const keep = { placeName, mapLink, note };
 
-  const invalid = checkCandidateInput(placeText, note);
-  if (invalid) {
-    return { error: invalid, ...keep };
+  const place = readPlace(placeName, mapLink);
+  const invalid = place.error ?? checkNote(note);
+  if (invalid || !place.text) {
+    return { error: invalid ?? "가게 이름을 적어 주세요.", ...keep };
   }
 
   const check = await checkCandidateChange(meetingId);
@@ -565,7 +561,7 @@ export async function updateCandidate(
   // 권한: 내가 올린 후보만 바뀌어요. 연 사람도 남의 후보는 못 바꿔요 (D5).
   const { data: updated, error } = await check.db
     .from("candidates")
-    .update({ place_text: placeText, note: note || null })
+    .update({ place_text: place.text, note: note || null })
     .eq("id", candidateId)
     .eq("meeting_id", meetingId)
     .eq("participant_id", check.me.id)

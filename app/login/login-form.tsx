@@ -23,7 +23,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
 
   // 상태: 입력 전 / 보내기 실패
   return (
-    <form action={formAction} className="ui-stack">
+    <form action={formAction} className="ui-login-form">
       <label className="ui-label">
         이메일
         <input

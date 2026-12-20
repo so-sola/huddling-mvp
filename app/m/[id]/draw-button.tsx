@@ -22,9 +22,6 @@ export function DrawButton({ meetingId }: { meetingId: string }) {
       >
         {pending ? "뽑는 중…" : "뽑기로 결정하기"}
       </button>
-      <p className="ui-caption text-center">
-        누가 눌러도 서버가 한 번만 뽑아요. 다시 뽑기는 없어요.
-      </p>
       {state.error && <p className="ui-error">{state.error}</p>}
     </form>
   );

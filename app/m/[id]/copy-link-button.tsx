@@ -14,7 +14,7 @@ export function CopyLinkButton({
   const [link, setLink] = useState("");
 
   async function handleCopy() {
-    const url = window.location.href;
+    const url = window.location.origin + window.location.pathname;
     setLink(url);
     try {
       await navigator.clipboard.writeText(url);

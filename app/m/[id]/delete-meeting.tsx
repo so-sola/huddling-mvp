@@ -32,7 +32,7 @@ export function DeleteMeeting({ meetingId }: { meetingId: string }) {
   return (
     <form
       action={formAction}
-      className="ui-card ui-card-body"
+      className="ui-stack"
       data-testid="delete-meeting-confirm"
     >
       <p className="ui-section">정말 이 모임을 삭제할까요?</p>
