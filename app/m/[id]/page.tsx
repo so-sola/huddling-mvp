@@ -349,7 +349,7 @@ async function MeetingContent({
 
       {!(isDone && resultCandidate) && (
       <section className="ui-stack" data-testid="candidate-section">
-        <h2 className="ui-section">
+        <h2 className="ui-section ui-candidates-title">
           {isCollecting && "현재 "}후보 {candidates?.length ?? 0}곳
         </h2>
 
@@ -426,8 +426,8 @@ async function MeetingContent({
           </ul>
         )}
 
-        {/* 연 사람은 목록 끝의 점선 카드를 눌러 시트에서 올려요 */}
-        {isCollecting && me.is_host && remaining > 0 && (
+        {/* 연 사람도 함께하는 사람도 목록 끝의 점선 카드를 눌러 시트에서 올려요 */}
+        {isCollecting && remaining > 0 && (
           <BottomSheet
             title="후보 올리기"
             triggerLabel={`+ 후보 올리기 (${myCount}/${MAX_CANDIDATES_PER_PERSON})`}
@@ -437,7 +437,7 @@ async function MeetingContent({
             <p className="ui-sub">
               <b>{meeting.place}</b> 기준으로 가고 싶은 곳을 올려 주세요.
             </p>
-            <CandidateForm meetingId={meeting.id} remaining={remaining} primary inSheet />
+            <CandidateForm meetingId={meeting.id} remaining={remaining} />
           </BottomSheet>
         )}
       </section>
@@ -451,20 +451,12 @@ async function MeetingContent({
       {/* 상태: 랜덤 뽑기 (참가자 누구나, 한 번만) (S10, D10) */}
       {isRandomMethod && isChoosing && <RandomDrawButton meetingId={meeting.id} />}
 
-      {/* 상태: 후보 올리기 / 3곳을 다 올림. 연 사람의 올리기는 위 목록의 점선 카드예요. */}
-      {isCollecting &&
-        (remaining === 0 ? (
-          <p className="ui-sub" data-testid="candidate-limit">
-            후보를 {MAX_CANDIDATES_PER_PERSON}곳 모두 올렸어요.
-          </p>
-        ) : me.is_host ? null : (
-          <section className="ui-stack">
-            <p className="ui-sub">
-              <b>{meeting.place}</b> 기준으로 가고 싶은 곳을 올려 주세요.
-            </p>
-            <CandidateForm meetingId={meeting.id} remaining={remaining} primary />
-          </section>
-        ))}
+      {/* 상태: 3곳을 다 올림 */}
+      {isCollecting && remaining === 0 && (
+        <p className="ui-sub" data-testid="candidate-limit">
+          후보를 {MAX_CANDIDATES_PER_PERSON}곳 모두 올렸어요.
+        </p>
+      )}
 
       {/* 모임 삭제는 연 사람에게만, 어느 단계에서든 (D5, D14, S13). 후보 받기 때는 "모임 수정" 안에,
           결과가 정해진 뒤에는 "내 모임"의 마감 탭에 있어요. */}

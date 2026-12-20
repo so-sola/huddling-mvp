@@ -104,6 +104,8 @@ body {
 .ui-pick.ui-mine { background: var(--selected); }
 .ui-pick-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .ui-pick .ui-badge, .ui-pick .ui-input { background: var(--background); }
+.ui-candidates-title { margin-bottom: calc(var(--section-gap) - var(--item-gap)); }
+.ui-pick .ui-link { white-space: nowrap; }
 .ui-people { display: flex; flex-wrap: wrap; gap: 4px; }
 .ui-hero .ui-people .ui-badge { background: var(--background); }
 .ui-check { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9999px; background: var(--background); color: var(--muted); }
@@ -138,6 +140,8 @@ body:has(.ui-sheet[open], .ui-popup[open]) { overflow: hidden; }
 .ui-label { display: flex; flex-direction: column; gap: var(--item-gap); font-weight: 600; }
 .ui-input { width: 100%; min-height: 48px; padding: 12px; border-radius: var(--input-radius); background: var(--fill); color: var(--foreground); font-size: 16px; font-weight: 500; }
 .ui-input:disabled { color: var(--text-sub); }
+/* 긴 지도 링크처럼 넘치는 글은 입력 중이 아닐 때 …로 줄여요. */
+.ui-input { text-overflow: ellipsis; }
 .ui-radio { display: flex; align-items: flex-start; gap: var(--item-gap); font-weight: 500; }
 .ui-radio input { margin-top: 3px; accent-color: var(--primary); }
 .ui-radio-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--item-gap); }
@@ -277,3 +281,6 @@ body:has(.ui-sheet[open], .ui-popup[open]) { overflow: hidden; }
 
 /* 키보드로 고른 곳 표시: 브라우저 기본 파란색 대신 토큰 색을 써요. */
 :focus-visible { outline: 2px solid var(--text-sub); outline-offset: 2px; }
+
+/* 390px보다 넓은 휴대폰에서도 화면과 시트가 양옆 끝까지 차게 해요. */
+@media (max-width: 499px) { .ui-page, .ui-sheet { max-width: none; } }

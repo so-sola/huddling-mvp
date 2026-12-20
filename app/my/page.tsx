@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Header } from "../header";
 import { TabBar } from "../tab-bar";
+import { Friend } from "../friends";
 import { DeleteMeetingChip } from "./delete-meeting-chip";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,6 +25,16 @@ export default function MyMeetingsPage({ searchParams }: PageProps<"/my">) {
         <TabBar current="/my" />
       </div>
     </main>
+  );
+}
+
+// 빈 상태: 남는 자리 가운데에 별 친구(40px)와 안내 글을 둬요.
+function Empty({ testId, children }: { testId: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+      <Friend kind="star" className="h-10 w-10" />
+      <p className="ui-sub" data-testid={testId}>{children}</p>
+    </div>
   );
 }
 
@@ -70,9 +81,9 @@ async function MyMeetingList({
   // 상태: 모임 없음
   if (!meetings || meetings.length === 0) {
     return (
-      <p className="ui-sub" data-testid="no-meetings">
+      <Empty testId="no-meetings">
         아직 연 모임이 없어요. 아래 &quot;모임 열기&quot;로 시작해 주세요.
-      </p>
+      </Empty>
     );
   }
 
@@ -167,9 +178,9 @@ async function MyMeetingList({
       </nav>
 
       {shown.length === 0 ? (
-        <p className="ui-sub" data-testid="empty-tab">
-          {TABS.find((item) => item.key === current)?.label}인 모임이 없어요.
-        </p>
+        <Empty testId="empty-tab">
+          {TABS.find((item) => item.key === current)?.label}인 모임이 없어요
+        </Empty>
       ) : (
         <ul className="ui-list" data-testid="my-meeting-list">
           {shown.map((row) => (
