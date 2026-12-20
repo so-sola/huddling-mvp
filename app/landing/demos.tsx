@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseIcon } from "../close-icon";
 import { Phone } from "./phone";
 
 // 목업 안의 화면은 실제 화면과 같은 부품(ui-*)으로 그려요. 아래 1/3은 잘리기 때문에
@@ -137,8 +138,8 @@ export function OpenDemo() {
   );
 }
 
-// 2. 후보 올리기: 빈 칸 → 가게 이름 입력 → "후보 올리기" → 목록에 올린 사람 이름과 함께 추가
-const ADD_STEPS = [800, 1000, 300, 2600];
+// 2. 후보 올리기: 점선 카드 누르기 → 시트에서 가게 이름 입력 → "후보 올리기" → 목록에 올린 사람 이름과 함께 추가
+const ADD_STEPS = [900, 300, 500, 800, 300, 2200];
 
 function Candidate({ name, sub }: { name: string; sub: string }) {
   return (
@@ -153,22 +154,40 @@ function Candidate({ name, sub }: { name: string; sub: string }) {
 
 export function AddDemo() {
   return (
-    <Phone durations={ADD_STEPS} still={3}>
-      {(step) => (
-        <Layer on>
-          <Gnb />
-          <Hero badge="후보 받기" name="점심 고르기" me="지우" lines={[]} />
-          <div className="ui-stack">
-            <div className="ui-section">현재 후보 {step === 3 ? 2 : 1}곳</div>
-            <Candidate name="강남 국밥집" sub="솔아 PICK" />
-            <Grow on={step === 3}><Candidate name="성수 쌀국수" sub="지우 PICK" /></Grow>
-          </div>
-          <div className="ui-stack">
-            <Field label="가게 이름 *" value={step === 1 || step === 2 ? "성수 쌀국수" : ""} placeholder="강남 국밥집" />
-            <span className={step === 2 ? "ui-primary lp-press" : "ui-primary"}>후보 올리기</span>
-          </div>
-        </Layer>
-      )}
+    <Phone durations={ADD_STEPS} still={5}>
+      {(step) => {
+        const added = step === 5;
+        const sheet = step >= 2 && step <= 4;
+        return (
+          <>
+            <Layer on>
+              <Gnb />
+              <Hero badge="후보 받기" name="점심 고르기" me="지우" lines={["강남역 근처 · 2명 · 투표", "후보 마감: 없음"]} />
+              <div className="ui-stack">
+                <div className="ui-section">현재 후보 {added ? 2 : 1}곳</div>
+                <Candidate name="강남 국밥집" sub="솔아 PICK" />
+                <Grow on={added}><Candidate name="성수 쌀국수" sub="지우 PICK" /></Grow>
+                <div className={step === 1 ? "ui-add-card lp-press" : "ui-add-card"}>+ 후보 올리기 ({added ? 1 : 0}/3)</div>
+              </div>
+            </Layer>
+            <div className={sheet ? "lp-dim lp-on" : "lp-dim"} />
+            <div className={sheet ? "lp-sheet lp-on" : "lp-sheet"}>
+              <div className="ui-row">
+                <div className="ui-title">후보 올리기</div>
+                <span className="ui-close"><CloseIcon /></span>
+              </div>
+              <p className="ui-sub"><b>강남역 근처</b> 기준으로 가고 싶은 곳을 올려 주세요.</p>
+              <div className="flex flex-col gap-3">
+                <p className="ui-caption">앞으로 3곳 더 올릴 수 있어요.</p>
+                <Field label="가게 이름 *" value={step === 3 || step === 4 ? "성수 쌀국수" : ""} placeholder="강남 국밥집" />
+                <Field label="지도 링크" value="" placeholder="지도 앱에서 복사한 링크를 붙여 넣어 주세요" />
+                <Field label="조건·한마디" value="" placeholder="매운 거 못 먹어요" />
+                <span className={step === 4 ? "ui-primary lp-press" : "ui-primary"}>후보 올리기</span>
+              </div>
+            </div>
+          </>
+        );
+      }}
     </Phone>
   );
 }
