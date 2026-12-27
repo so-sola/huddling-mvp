@@ -5,7 +5,6 @@
 작성일: 2026-12-19 · 근거: [04_prd](04_prd.md), [slices](slices.md), 무드 카드, 피그마 레퍼런스 · 근거가 없는 값에는 '가정'을 붙였어요.
 
 - **기준 시안**: E안 (시안 폴더 `app/drafts/`는 내 컴퓨터에만 있고 GitHub에는 올리지 않아요)
-- **레퍼런스**: [피그마 섹션 1:2150](https://www.figma.com/design/RC28MbYGMNnnBWjTYXo6DI/?node-id=1-2150) (페스티벌 앱 화면, 가로 390px)
 
 - **적용**: 실제 서비스 화면에 적용했어요(2026-12-19). 토큰과 부품(`ui-*`)은 [globals.css](../app/globals.css)에 있어요.
 
