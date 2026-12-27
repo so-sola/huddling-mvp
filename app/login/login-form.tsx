@@ -6,8 +6,8 @@ import { sendMagicLink, signInWithGoogle, type LoginState } from "./actions";
 const initialState: LoginState = { status: "idle" };
 
 // 이메일 링크 로그인을 화면에 보일지예요.
-// 구글 로그인이 잘 되는 걸 확인한 뒤에 false로 바꾸면 화면에서 빠져요.
-const SHOW_EMAIL_LOGIN = true;
+// 구글 로그인이 잘 되는 걸 확인해서 화면에서 뺐어요. true로 바꾸면 다시 보여요.
+const SHOW_EMAIL_LOGIN = false;
 
 // 카카오톡 안에서 연 화면(인앱 브라우저)인지 확인해요.
 // 서버에서는 알 수 없어서 false로 두고, 브라우저에서 다시 확인해요.
