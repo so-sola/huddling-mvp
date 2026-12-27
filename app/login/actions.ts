@@ -1,7 +1,33 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/safe-next";
+
+// 구글 로그인: 구글 화면으로 보내요. 끝나면 /auth/callback으로 돌아와요.
+// next는 로그인 후에 돌아갈 이 사이트 안의 주소예요 (예: /m/abc).
+export async function signInWithGoogle(formData: FormData) {
+  const next = safeNextPath(formData.get("next"));
+
+  const headerList = await headers();
+  const origin =
+    headerList.get("origin") ??
+    `${headerList.get("x-forwarded-proto") ?? "http"}://${headerList.get("host")}`;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+    },
+  });
+
+  if (error || !data.url) {
+    redirect("/login?error=google");
+  }
+  redirect(data.url);
+}
 
 export type LoginState =
   | { status: "idle" }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { LogoutButton } from "./logout-button";
+import { LoginLink } from "./login-link";
 
 // 로그인 전: 24×24 유저 선 아이콘이에요.
 function UserIcon() {
@@ -29,9 +30,9 @@ async function AuthButton() {
 
   if (!user) {
     return (
-      <Link href="/login" className="ui-gnb-icon" aria-label="로그인" data-testid="header-login">
+      <LoginLink>
         <UserIcon />
-      </Link>
+      </LoginLink>
     );
   }
 
