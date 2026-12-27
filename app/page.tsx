@@ -119,6 +119,9 @@ export default function Home() {
         <p className="lp-tagline">다음 모임부터 같이 골라요</p>
         <OpenButton testId="open-meeting-link-bottom" />
         <p className="ui-caption">모임 링크를 받았다면 그 링크로 바로 들어와요.</p>
+        <Link href="/privacy" className="ui-caption mt-6 underline" data-testid="privacy-link">
+          개인정보처리방침
+        </Link>
       </section>
     </main>
   );
