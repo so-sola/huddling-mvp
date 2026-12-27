@@ -60,8 +60,8 @@ export function LoginForm({
           다른 브라우저로 열기
         </button>
         <p className="ui-sub">
-          버튼이 안 되면 오른쪽 아래의 점 세 개(⋮) 메뉴에서 &ldquo;다른
-          브라우저로 열기&rdquo;를 눌러 주세요.
+          안 되면 메뉴(⋮)나 공유 버튼에서 &ldquo;다른 브라우저로
+          열기&rdquo;를 눌러 주세요.
         </p>
       </div>
     );
