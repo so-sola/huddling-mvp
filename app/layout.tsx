@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
+
+// GA4 측정 ID예요. 방문자 화면에 그대로 보이는 공개 값이라 코드에 둬도 괜찮아요.
+const GA_ID = "G-VL5SSGB5N7";
 
 // 글꼴은 Pretendard를 외부 주소(CDN)에서 불러와요 (docs/design.md).
 const FONT_CSS =
@@ -37,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="stylesheet" href={FONT_CSS} precedence="default" />
         {children}
       </body>
+      {/* 내 컴퓨터에서 개발할 때는 통계에 섞이지 않게 배포 환경에서만 켜요. */}
+      {process.env.NODE_ENV === "production" && <GoogleAnalytics gaId={GA_ID} />}
     </html>
   );
 }
